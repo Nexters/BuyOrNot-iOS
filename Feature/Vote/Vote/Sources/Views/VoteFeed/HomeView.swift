@@ -7,6 +7,7 @@
 
 import SwiftUI
 import UIKit
+import Combine
 import Domain
 import DesignSystem
 import Core
@@ -750,6 +751,7 @@ private struct PreviewNotificationRepository: NotificationRepository {
 }
 
 private struct MockVoteNavigator: VoteNavigator {
+    func navigateToHome() {}
     func navigateToNotification() {}
     func navigateToMyPage() {}
     func navigateToLogin() {}
@@ -759,55 +761,10 @@ private struct MockVoteNavigator: VoteNavigator {
 
 #Preview {
     let _ = BNFont.loadFonts()
-    let notificationStore = NotificationStore(
-        notificationRepository: PreviewNotificationRepository(),
-        notifications: [
-            AppNotification(
-                notificationId: 1,
-                feedId: 1,
-                feedTitle: "미리보기 알림 1",
-                type: .myFeedClosed,
-                title: "",
-                body: "",
-                isRead: false,
-                voteClosedAt: DateComponents(year: 2026, month: 8, day: 30),
-                resultPercent: 0,
-                resultLabel: .yes,
-                viewUrl: nil
-            ),
-            AppNotification(
-                notificationId: 2,
-                feedId: 2,
-                feedTitle: "미리보기 알림 2",
-                type: .participatedFeedClosed,
-                title: "",
-                body: "",
-                isRead: false,
-                voteClosedAt: DateComponents(year: 2026, month: 8, day: 30),
-                resultPercent: 0,
-                resultLabel: .yes,
-                viewUrl: nil
-            ),
-            AppNotification(
-                notificationId: 3,
-                feedId: 3,
-                feedTitle: "미리보기 알림 3",
-                type: .myFeedClosed,
-                title: "",
-                body: "",
-                isRead: false,
-                voteClosedAt: DateComponents(year: 2026, month: 8, day: 30),
-                resultPercent: 0,
-                resultLabel: .yes,
-                viewUrl: nil
-            ),
-        ],
-        state: .loaded
-    )
     HomeView(
         viewModel: HomeViewModel(
             feedRepository: PreviewFeedRepository(),
-            notificationStore: notificationStore,
+            notificationStore: PreviewNotificationStore(),
             userRepository: PreviewUserRepository(),
             reportFeedRepository: PreviewReportFeedRepository(),
             analytics: DebugAnalyticsTracker(),
@@ -816,4 +773,58 @@ private struct MockVoteNavigator: VoteNavigator {
             )
         )
     )
+}
+
+private final class PreviewNotificationStore: NotificationStoreType {
+    var notifications: [AppNotification] = [
+        AppNotification(
+            notificationId: 1,
+            feedId: 1,
+            feedTitle: "미리보기 알림 1",
+            type: .myFeedClosed,
+            title: "",
+            body: "",
+            isRead: false,
+            voteClosedAt: DateComponents(year: 2026, month: 8, day: 30),
+            resultPercent: 0,
+            resultLabel: .yes,
+            viewUrl: nil
+        ),
+        AppNotification(
+            notificationId: 2,
+            feedId: 2,
+            feedTitle: "미리보기 알림 2",
+            type: .participatedFeedClosed,
+            title: "",
+            body: "",
+            isRead: false,
+            voteClosedAt: DateComponents(year: 2026, month: 8, day: 30),
+            resultPercent: 0,
+            resultLabel: .yes,
+            viewUrl: nil
+        ),
+        AppNotification(
+            notificationId: 3,
+            feedId: 3,
+            feedTitle: "미리보기 알림 3",
+            type: .myFeedClosed,
+            title: "",
+            body: "",
+            isRead: false,
+            voteClosedAt: DateComponents(year: 2026, month: 8, day: 30),
+            resultPercent: 0,
+            resultLabel: .yes,
+            viewUrl: nil
+        ),
+    ]
+    var state: NotificationStoreState = .loaded
+    var unreadCount: Int { notifications.filter { $0.isRead == false }.count }
+    var unreadCountPublisher: AnyPublisher<Int, Never> { Just(unreadCount).eraseToAnyPublisher() }
+    var notificationsPublisher: AnyPublisher<[AppNotification], Never> { Just(notifications).eraseToAnyPublisher() }
+    var statePublisher: AnyPublisher<NotificationStoreState, Never> { Just(state).eraseToAnyPublisher() }
+
+    func refresh(force: Bool) async {}
+    func markAsRead(id: String) async {}
+    func remove(id: String) async {}
+    func clear() async {}
 }

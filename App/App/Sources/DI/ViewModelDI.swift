@@ -14,7 +14,7 @@ import Core
 
 extension DIContainer {
     func registerViewModels(_ container: Container) {
-        container.register(NotificationStore.self) { resolver in
+        container.register(NotificationStoreType.self) { resolver in
             let notificationRepository: NotificationRepository = resolver.resolve()
             return NotificationStore(
                 notificationRepository: notificationRepository
@@ -87,7 +87,7 @@ extension DIContainer {
 
         container.register(HomeViewModel.self) { (resolver: Resolver, argument: HomeViewModel.Argument) in
             let feedRepository: FeedRepository = resolver.resolve()
-            let notificationStore: NotificationStore = resolver.resolve()
+            let notificationStore: NotificationStoreType = resolver.resolve()
             let userRepository: UserRepository = resolver.resolve()
             let reportFeedRepository: ReportFeedRepository = resolver.resolve()
             let analytics: AnalyticsTracking = resolver.resolve()
@@ -117,7 +117,7 @@ extension DIContainer {
         }
 
         container.register(NotificationViewModel.self) { (resolver: Resolver, argument: NotificationViewModel.Argument) in
-            let notificationStore: NotificationStore = resolver.resolve()
+            let notificationStore: NotificationStoreType = resolver.resolve()
             return NotificationViewModel(
                 notificationStore: notificationStore,
                 argument: argument

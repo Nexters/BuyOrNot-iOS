@@ -6,6 +6,7 @@
 //
 
 public protocol VoteNavigator {
+    func navigateToHome()
     func navigateToNotification()
     func navigateToMyPage()
     func navigateToLogin()

@@ -9,14 +9,14 @@ import Foundation
 
 struct NotificationResponse: Decodable {
     let notificationId: Int
-    let feedId: Int
-    let feedTitle: String
+    let feedId: Int?
+    let feedTitle: String?
     let type: String
     let title: String
     let body: String
     let isRead: Bool
-    let voteClosedAt: String
-    let resultPercent: Int
-    let resultLabel: String
+    let voteClosedAt: String?
+    let resultPercent: Int?
+    let resultLabel: String?
     let viewUrl: String?
 }

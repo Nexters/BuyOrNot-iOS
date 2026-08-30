@@ -13,19 +13,22 @@ extension NotificationResponse {
         AppNotification(
             notificationId: self.notificationId,
             feedId: self.feedId,
-            feedTitle: self.feedTitle,
+            feedTitle: self.feedTitle ?? "",
             type: AppNotificationType(rawValue: self.type) ?? .marketingNoVote,
             title: self.title,
             body: self.body,
             isRead: self.isRead,
             voteClosedAt: toDateComponents(from: self.voteClosedAt),
-            resultPercent: self.resultPercent,
-            resultLabel: ResultLabel(rawValue: self.resultLabel) ?? .zero,
+            resultPercent: self.resultPercent ?? 0,
+            resultLabel: ResultLabel(rawValue: self.resultLabel ?? "") ?? .zero,
             viewUrl: self.viewUrl
         )
     }
 
-    private func toDateComponents(from dateString: String) -> DateComponents {
+    private func toDateComponents(from dateString: String?) -> DateComponents {
+        guard let dateString else {
+            return DateComponents()
+        }
         guard let date = parseISO8601Date(dateString) else {
             return DateComponents()
         }

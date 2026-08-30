@@ -16,11 +16,17 @@ public struct NotificationItemData: Identifiable {
     public let message: String
     public let timeAgo: String
     public var isRead: Bool
-    public let feedId: Int
+    let destination: NotificationItemDestination
+}
+
+enum NotificationItemDestination {
+    case home
+    case createVote
+    case feedDetail(Int)
 }
 
 public final class NotificationViewModel: ObservableObject {
-    private let notificationStore: NotificationStore
+    private let notificationStore: any NotificationStoreType
     private let navigator: VoteNavigator
     private let onAppearHandler: () -> Void
     private var anyCancellable = Set<AnyCancellable>()
@@ -29,7 +35,7 @@ public final class NotificationViewModel: ObservableObject {
     @Published var notifications: [NotificationItemData] = []
     @Published var selectedFilter: NotificationFilter = .all
 
-    public init(notificationStore: NotificationStore, argument: NotificationViewModel.Argument) {
+    public init(notificationStore: any NotificationStoreType, argument: NotificationViewModel.Argument) {
         self.notificationStore = notificationStore
         self.navigator = argument.navigator
         self.onAppearHandler = argument.onAppear
@@ -44,7 +50,15 @@ public final class NotificationViewModel: ObservableObject {
             }
         }
 
-        navigator.navigateToFeedDetail(feedId: item.feedId)
+        switch item.destination {
+        case .home:
+            navigator.navigateToHome()
+        case .createVote:
+            navigator.navigateToHome()
+            navigator.presentCreateVote()
+        case .feedDetail(let feedId):
+            navigator.navigateToFeedDetail(feedId: feedId)
+        }
     }
 
     func onAppear() {
@@ -99,7 +113,11 @@ public final class NotificationViewModel: ObservableObject {
         case .all:
             return true
         case .myVotes:
-            return notification.type == .myFeedClosed
+            return [
+                AppNotificationType.myFeedVoted1,
+                .myFeedVoted10,
+                .myFeedClosed
+            ].contains(notification.type)
         case .participated:
             return notification.type == .participatedFeedClosed
         }
@@ -110,10 +128,10 @@ public final class NotificationViewModel: ObservableObject {
             id: String(notification.notificationId),
             imageURL: notification.viewUrl ?? "",
             status: statusText(for: notification.type),
-            message: notification.feedTitle,
+            message: messageText(for: notification),
             timeAgo: timeAgoText(from: notification.voteClosedAt),
             isRead: notification.isRead,
-            feedId: notification.feedId
+            destination: destination(for: notification)
         )
     }
 
@@ -127,6 +145,29 @@ public final class NotificationViewModel: ObservableObject {
             "투표 종료"
         case .marketingNoVote:
             "투표 등록"
+        case .marketingInactive3D, .marketingInactive7D, .marketingOnboardingInactive:
+            "투표 작성"
+        }
+    }
+
+    private func messageText(for notification: AppNotification) -> String {
+        if notification.feedTitle.isEmpty == false {
+            return notification.feedTitle
+        }
+        return notification.title
+    }
+
+    private func destination(for notification: AppNotification) -> NotificationItemDestination {
+        switch notification.type {
+        case .myFeedVoted1, .myFeedVoted10, .myFeedClosed, .participatedFeedClosed:
+            guard let feedId = notification.feedId else {
+                return .home
+            }
+            return .feedDetail(feedId)
+        case .marketingNoVote:
+            return .home
+        case .marketingInactive3D, .marketingInactive7D, .marketingOnboardingInactive:
+            return .createVote
         }
     }
 

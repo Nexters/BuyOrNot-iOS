@@ -118,6 +118,13 @@ struct AppView: View {
         .onChange(of: viewModel.appDestination) { _, destination in
             guard destination != .splash else { return }
 
+            if destination != .main {
+                Task { @MainActor in
+                    clearPendingPushNavigation()
+                    await clearNotificationState()
+                }
+            }
+
             if didResolveInitialAppDestination == false {
                 didResolveInitialAppDestination = true
 
@@ -177,6 +184,12 @@ struct AppView: View {
         guard viewModel.appDestination == .main else { return }
 
         if router.showCreateVote {
+            if case .createVote = destination {
+                pushPendingStore.clear()
+                isAwaitingCreateVoteDismissForPush = false
+                return
+            }
+
             guard isAwaitingCreateVoteDismissForPush == false else { return }
             isAwaitingCreateVoteDismissForPush = true
             NotificationCenter.default.post(
@@ -187,10 +200,22 @@ struct AppView: View {
             return
         }
 
+        route(to: destination)
+    }
+
+    @MainActor
+    private func route(to destination: AppPushDestination) {
         pushPendingStore.clear()
+        isAwaitingCreateVoteDismissForPush = false
+        router.popToRoot()
+
         switch destination {
+        case .home:
+            return
         case .notification:
             router.navigate(to: VoteDestination.notification)
+        case .createVote:
+            router.showCreateVote = true
         case .feedDetail(let feedId):
             router.navigate(to: VoteDestination.feedDetail(feedId: feedId))
         }
@@ -203,11 +228,17 @@ struct AppView: View {
     }
 
     @MainActor
+    private func clearNotificationState() async {
+        let notificationStore: NotificationStoreType = container.resolve()
+        await notificationStore.clear()
+    }
+
+    @MainActor
     private func refreshNotificationsIfPossible() async {
         let userRepository: UserRepository = container.resolve()
         guard userRepository.getCachedUser() != nil else { return }
 
-        let notificationStore: NotificationStore = container.resolve()
+        let notificationStore: NotificationStoreType = container.resolve()
         await notificationStore.refresh(force: true)
     }
 

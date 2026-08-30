@@ -13,7 +13,7 @@ import SwiftUI
 
 public final class HomeViewModel: ObservableObject {
     private let feedRepository: FeedRepository
-    private let notificationStore: NotificationStore
+    private let notificationStore: any NotificationStoreType
     private let userRepository: UserRepository
     private let reportFeedRepository: ReportFeedRepository
     private let analytics: AnalyticsTracking
@@ -41,7 +41,7 @@ public final class HomeViewModel: ObservableObject {
 
     public init(
         feedRepository: FeedRepository,
-        notificationStore: NotificationStore,
+        notificationStore: any NotificationStoreType,
         userRepository: UserRepository,
         reportFeedRepository: ReportFeedRepository,
         analytics: AnalyticsTracking,
@@ -103,7 +103,7 @@ public final class HomeViewModel: ObservableObject {
     @MainActor
     func refreshNotifications(force: Bool = true) async {
         guard isAuthenticated else {
-            notificationStore.clear()
+            await notificationStore.clear()
             return
         }
         await notificationStore.refresh(force: force)

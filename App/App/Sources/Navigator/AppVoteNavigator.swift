@@ -19,6 +19,10 @@ final class AppVoteNavigator: VoteNavigator {
         self.onNavigateToLogin = onNavigateToLogin
     }
 
+    func navigateToHome() {
+        router.popToRoot()
+    }
+
     func navigateToNotification() {
         router.navigate(to: VoteDestination.notification)
     }

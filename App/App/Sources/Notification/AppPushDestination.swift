@@ -7,8 +7,11 @@
 
 import Foundation
 
+/// 푸시나 딥링크로부터 해석된 앱 내부 이동 목적지를 나타냅니다.
 enum AppPushDestination {
+    case home
     case notification
+    case createVote
     case feedDetail(feedId: Int)
 
     init?(url: URL) {
@@ -22,24 +25,42 @@ enum AppPushDestination {
     }
 
     init?(userInfo: [AnyHashable: Any]) {
+        if let screen = AppPushScreen(userInfo: userInfo) {
+            switch screen {
+            case .home:
+                self = .home
+            case .feedCreate:
+                self = .createVote
+            case .feedDetail:
+                guard let feedId = Self.feedId(from: userInfo) else {
+                    return nil
+                }
+                self = .feedDetail(feedId: feedId)
+            case .notifications:
+                self = .notification
+            }
+            return
+        }
+
         if let feedId = Self.feedId(from: userInfo) {
             self = .feedDetail(feedId: feedId)
             return
         }
 
-        guard let screen = userInfo["screen"] as? String, screen == "NOTIFICATIONS" else {
-            return nil
-        }
-        self = .notification
+        return nil
     }
 
     var userInfo: [AnyHashable: Any] {
         switch self {
+        case .home:
+            ["screen": AppPushScreen.home.rawValue]
         case .notification:
-            ["screen": "NOTIFICATIONS"]
+            ["screen": AppPushScreen.notifications.rawValue]
+        case .createVote:
+            ["screen": AppPushScreen.feedCreate.rawValue]
         case .feedDetail(let feedId):
             [
-                "screen": "NOTIFICATIONS",
+                "screen": AppPushScreen.feedDetail.rawValue,
                 "feedId": String(feedId)
             ]
         }
@@ -77,5 +98,19 @@ enum AppPushDestination {
         default:
             return nil
         }
+    }
+}
+
+private enum AppPushScreen: String {
+    case home = "HOME"
+    case feedDetail = "FEED_DETAIL"
+    case feedCreate = "FEED_CREATE"
+    case notifications = "NOTIFICATIONS"
+
+    init?(userInfo: [AnyHashable: Any]) {
+        guard let value = userInfo["screen"] as? String else {
+            return nil
+        }
+        self.init(rawValue: value)
     }
 }
