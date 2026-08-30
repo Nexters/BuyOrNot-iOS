@@ -69,6 +69,14 @@ extension AppDelegate: UNUserNotificationCenterDelegate {
         )
         print("foreground push notification:", payload.notification)
         print("foreground push data:", payload.data)
+        NotificationCenter.default.post(
+            name: .didReceiveRemotePushPayload,
+            object: nil,
+            userInfo: [
+                "notification": payload.notification,
+                "data": payload.data
+            ]
+        )
         return [.list, .banner, .sound, .badge]
     }
 

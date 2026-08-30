@@ -14,6 +14,14 @@ import Core
 
 extension DIContainer {
     func registerViewModels(_ container: Container) {
+        container.register(NotificationStore.self) { resolver in
+            let notificationRepository: NotificationRepository = resolver.resolve()
+            return NotificationStore(
+                notificationRepository: notificationRepository
+            )
+        }
+        .inObjectScope(.container)
+
         container.register(LoginViewModel.self) { (resolver: Resolver, argument: LoginViewModel.Argument) in
             let authRepository: AuthRepository = resolver.resolve()
             let tokenRepository: TokenRepository = resolver.resolve()
@@ -79,13 +87,13 @@ extension DIContainer {
 
         container.register(HomeViewModel.self) { (resolver: Resolver, argument: HomeViewModel.Argument) in
             let feedRepository: FeedRepository = resolver.resolve()
-            let notificationRepository: NotificationRepository = resolver.resolve()
+            let notificationStore: NotificationStore = resolver.resolve()
             let userRepository: UserRepository = resolver.resolve()
             let reportFeedRepository: ReportFeedRepository = resolver.resolve()
             let analytics: AnalyticsTracking = resolver.resolve()
             return HomeViewModel(
                 feedRepository: feedRepository,
-                notificationRepository: notificationRepository,
+                notificationStore: notificationStore,
                 userRepository: userRepository,
                 reportFeedRepository: reportFeedRepository,
                 analytics: analytics,
@@ -109,9 +117,9 @@ extension DIContainer {
         }
 
         container.register(NotificationViewModel.self) { (resolver: Resolver, argument: NotificationViewModel.Argument) in
-            let notificationRepository: NotificationRepository = resolver.resolve()
+            let notificationStore: NotificationStore = resolver.resolve()
             return NotificationViewModel(
-                notificationRepository: notificationRepository,
+                notificationStore: notificationStore,
                 argument: argument
             )
         }

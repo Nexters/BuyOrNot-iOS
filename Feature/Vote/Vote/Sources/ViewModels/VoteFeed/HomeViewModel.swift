@@ -5,20 +5,22 @@
 //  Created by 이조은 on 2/21/26.
 //
 
-import SwiftUI
-import Domain
-import DesignSystem
+import Combine
 import Core
+import DesignSystem
+import Domain
+import SwiftUI
 
 public final class HomeViewModel: ObservableObject {
     private let feedRepository: FeedRepository
-    private let notificationRepository: NotificationRepository
+    private let notificationStore: NotificationStore
     private let userRepository: UserRepository
     private let reportFeedRepository: ReportFeedRepository
     private let analytics: AnalyticsTracking
     private let navigator: VoteNavigator
     private let currentUserId: Int?
     private let pageSize = 10
+    private var anyCancellable = Set<AnyCancellable>()
 
     @Published var voteFeedState: VoteFeedState = .loading
     @Published var feeds: [VoteFeedData] = []
@@ -39,14 +41,14 @@ public final class HomeViewModel: ObservableObject {
 
     public init(
         feedRepository: FeedRepository,
-        notificationRepository: NotificationRepository,
+        notificationStore: NotificationStore,
         userRepository: UserRepository,
         reportFeedRepository: ReportFeedRepository,
         analytics: AnalyticsTracking,
         argument: HomeViewModel.Argument
     ) {
         self.feedRepository = feedRepository
-        self.notificationRepository = notificationRepository
+        self.notificationStore = notificationStore
         self.userRepository = userRepository
         self.reportFeedRepository = reportFeedRepository
         self.analytics = analytics
@@ -54,6 +56,7 @@ public final class HomeViewModel: ObservableObject {
         self.currentUserId = userRepository.getCachedUser()?.id
         self.reportedFeedIds = reportFeedRepository.getReportFeed()?.ids ?? []
         self.removedFeedIds = reportedFeedIds
+        bindNotificationStore()
     }
 
     func trackFeedViewed(firstVisibleItemIndex: Int) {
@@ -98,18 +101,12 @@ public final class HomeViewModel: ObservableObject {
     }
 
     @MainActor
-    func refreshNotificationCount() async {
+    func refreshNotifications(force: Bool = true) async {
         guard isAuthenticated else {
-            notificationCount = 0
+            notificationStore.clear()
             return
         }
-        do {
-            notificationCount = try await notificationRepository.getNotificationUnreadCount()
-        } catch {
-#if DEBUG
-            print("[HomeViewModel] refreshNotificationCount error: \(error)")
-#endif
-        }
+        await notificationStore.refresh(force: force)
     }
 
     @MainActor
@@ -342,6 +339,18 @@ public final class HomeViewModel: ObservableObject {
             return
         }
         action()
+    }
+
+    private func bindNotificationStore() {
+        notificationCount = isAuthenticated ? notificationStore.unreadCount : 0
+
+        notificationStore.unreadCountPublisher
+            .receive(on: DispatchQueue.main)
+            .sink { [weak self] unreadCount in
+                guard let self else { return }
+                self.notificationCount = self.isAuthenticated ? unreadCount : 0
+            }
+            .store(in: &anyCancellable)
     }
 
     private func feedStatusParam(for filter: FeedFilter) -> String? {

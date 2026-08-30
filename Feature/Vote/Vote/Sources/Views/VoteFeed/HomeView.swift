@@ -206,7 +206,7 @@ public struct HomeView: View {
 
     private func refreshNotificationCount() {
         Task {
-            await viewModel.refreshNotificationCount()
+            await viewModel.refreshNotifications()
         }
     }
 
@@ -759,10 +759,55 @@ private struct MockVoteNavigator: VoteNavigator {
 
 #Preview {
     let _ = BNFont.loadFonts()
+    let notificationStore = NotificationStore(
+        notificationRepository: PreviewNotificationRepository(),
+        notifications: [
+            AppNotification(
+                notificationId: 1,
+                feedId: 1,
+                feedTitle: "미리보기 알림 1",
+                type: .myFeedClosed,
+                title: "",
+                body: "",
+                isRead: false,
+                voteClosedAt: DateComponents(year: 2026, month: 8, day: 30),
+                resultPercent: 0,
+                resultLabel: .yes,
+                viewUrl: nil
+            ),
+            AppNotification(
+                notificationId: 2,
+                feedId: 2,
+                feedTitle: "미리보기 알림 2",
+                type: .participatedFeedClosed,
+                title: "",
+                body: "",
+                isRead: false,
+                voteClosedAt: DateComponents(year: 2026, month: 8, day: 30),
+                resultPercent: 0,
+                resultLabel: .yes,
+                viewUrl: nil
+            ),
+            AppNotification(
+                notificationId: 3,
+                feedId: 3,
+                feedTitle: "미리보기 알림 3",
+                type: .myFeedClosed,
+                title: "",
+                body: "",
+                isRead: false,
+                voteClosedAt: DateComponents(year: 2026, month: 8, day: 30),
+                resultPercent: 0,
+                resultLabel: .yes,
+                viewUrl: nil
+            ),
+        ],
+        state: .loaded
+    )
     HomeView(
         viewModel: HomeViewModel(
             feedRepository: PreviewFeedRepository(),
-            notificationRepository: PreviewNotificationRepository(),
+            notificationStore: notificationStore,
             userRepository: PreviewUserRepository(),
             reportFeedRepository: PreviewReportFeedRepository(),
             analytics: DebugAnalyticsTracker(),

@@ -148,6 +148,11 @@ struct AppView: View {
                 }
             }
         }
+        .onReceive(NotificationCenter.default.publisher(for: .didReceiveRemotePushPayload)) { _ in
+            Task {
+                await refreshNotificationsIfPossible()
+            }
+        }
         .onReceive(NotificationCenter.default.publisher(for: .didTapRemotePushPayload)) { notification in
             guard let userInfo = notification.userInfo else {
                 return
@@ -195,6 +200,15 @@ struct AppView: View {
     private func clearPendingPushNavigation() {
         pushPendingStore.clear()
         isAwaitingCreateVoteDismissForPush = false
+    }
+
+    @MainActor
+    private func refreshNotificationsIfPossible() async {
+        let userRepository: UserRepository = container.resolve()
+        guard userRepository.getCachedUser() != nil else { return }
+
+        let notificationStore: NotificationStore = container.resolve()
+        await notificationStore.refresh(force: true)
     }
 
     @MainActor

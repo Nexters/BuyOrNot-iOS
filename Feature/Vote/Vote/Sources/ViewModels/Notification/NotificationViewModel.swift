@@ -5,8 +5,9 @@
 //  Created by 이조은 on 2/25/26.
 //
 
-import SwiftUI
 import Domain
+import SwiftUI
+import Combine
 
 public struct NotificationItemData: Identifiable {
     public let id: String
@@ -19,38 +20,27 @@ public struct NotificationItemData: Identifiable {
 }
 
 public final class NotificationViewModel: ObservableObject {
-    private let notificationRepository: NotificationRepository
+    private let notificationStore: NotificationStore
     private let navigator: VoteNavigator
     private let onAppearHandler: () -> Void
-
-    private static var cachedNotifications: [NotificationItemData] = []
-    private static var cachedState: NotificationState = .loading
-    private static var cachedFilter: NotificationFilter = .all
+    private var anyCancellable = Set<AnyCancellable>()
 
     @Published var state: NotificationState = .loading
     @Published var notifications: [NotificationItemData] = []
     @Published var selectedFilter: NotificationFilter = .all
 
-    public init(notificationRepository: NotificationRepository, argument: NotificationViewModel.Argument) {
-        self.notificationRepository = notificationRepository
+    public init(notificationStore: NotificationStore, argument: NotificationViewModel.Argument) {
+        self.notificationStore = notificationStore
         self.navigator = argument.navigator
         self.onAppearHandler = argument.onAppear
-        self.notifications = Self.cachedNotifications
-        self.state = Self.cachedState
-        self.selectedFilter = Self.cachedFilter
+        bindNotificationStore()
+        applyStoreSnapshot()
     }
 
     func didTapNotification(_ item: NotificationItemData) {
         if item.isRead == false {
-            markNotificationAsRead(id: item.id)
             Task {
-                do {
-                    try await notificationRepository.patchNotificationRead(id: item.id)
-                } catch {
-#if DEBUG
-                    print("[NotificationViewModel] patchNotificationRead error: \(error)")
-#endif
-                }
+                await notificationStore.markAsRead(id: item.id)
             }
         }
 
@@ -63,60 +53,56 @@ public final class NotificationViewModel: ObservableObject {
 
     @MainActor
     func fetchNotifications(force: Bool = false) async {
-        let hasData = !notifications.isEmpty
-        if !force, hasData {
-            return
-        }
-        let previousState = state
-        if !hasData {
-            state = .loading
-        }
-        do {
-            let typeParam = apiTypeParam(for: selectedFilter)
-            let items = try await notificationRepository.getNotifications(type: typeParam)
-            if items.isEmpty {
-                notifications = []
-                state = .empty
-            } else {
-                notifications = items.map { toItemData($0) }
-                state = .success
-            }
-            Self.cachedNotifications = notifications
-            Self.cachedState = state
-            Self.cachedFilter = selectedFilter
-        } catch is CancellationError {
-            state = hasData ? previousState : .error
-        } catch {
-#if DEBUG
-            print("[NotificationViewModel] fetchNotifications error: \(error)")
-#endif
-            state = .error
-        }
+        await notificationStore.refresh(force: force)
+        applyStoreSnapshot()
     }
 
     @MainActor
     func applyFilter(_ filter: NotificationFilter) async {
         selectedFilter = filter
-        await fetchNotifications(force: true)
+        applyStoreSnapshot()
+        if notificationStore.state == .idle {
+            await notificationStore.refresh()
+        }
     }
 
-    private func apiTypeParam(for filter: NotificationFilter) -> String? {
+    private func bindNotificationStore() {
+        Publishers.CombineLatest(
+            notificationStore.notificationsPublisher,
+            notificationStore.statePublisher
+        )
+        .receive(on: DispatchQueue.main)
+        .sink { [weak self] _, _ in
+            self?.applyStoreSnapshot()
+        }
+        .store(in: &anyCancellable)
+    }
+
+    private func applyStoreSnapshot() {
+        let filteredNotifications = notificationStore.notifications
+            .filter { includes($0, in: selectedFilter) }
+
+        notifications = filteredNotifications.map { toItemData($0) }
+
+        switch notificationStore.state {
+        case .idle, .loading:
+            state = notifications.isEmpty ? .loading : .success
+        case .failed:
+            state = notifications.isEmpty ? .error : .success
+        case .loaded:
+            state = notifications.isEmpty ? .empty : .success
+        }
+    }
+
+    private func includes(_ notification: AppNotification, in filter: NotificationFilter) -> Bool {
         switch filter {
-        case .all: return nil
-        case .myVotes: return "MY_FEED_CLOSED"
-        case .participated: return "PARTICIPATED_FEED_CLOSED"
+        case .all:
+            return true
+        case .myVotes:
+            return notification.type == .myFeedClosed
+        case .participated:
+            return notification.type == .participatedFeedClosed
         }
-    }
-
-    private func markNotificationAsRead(id: String) {
-        notifications = notifications.map { item in
-            var item = item
-            if item.id == id {
-                item.isRead = true
-            }
-            return item
-        }
-        Self.cachedNotifications = notifications
     }
 
     private func toItemData(_ notification: AppNotification) -> NotificationItemData {
