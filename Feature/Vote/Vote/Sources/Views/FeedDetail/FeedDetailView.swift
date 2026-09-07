@@ -67,6 +67,7 @@ public struct FeedDetailView: View {
                                     await viewModel.blockUser(userId: feed.userId, userName: feed.userName)
                                 }
                             },
+                            onCopyShareLink: viewModel.showShareLinkCopiedSnackBar,
                             onVote: { optionId in
                                 Task { await viewModel.vote(feedId: feed.id, optionId: optionId) }
                             },

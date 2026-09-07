@@ -19,6 +19,7 @@ public struct VoteFeed: View {
     let onDelete: () -> Void
     let onReport: () -> Void
     let onBlock: () -> Void
+    let onCopyShareLink: () -> Void
     let onVote: (Int) -> Void
     let onOpenImageViewer: ([String], Int) -> Void
 
@@ -35,6 +36,7 @@ public struct VoteFeed: View {
         onDelete: @escaping () -> Void = {},
         onReport: @escaping () -> Void = {},
         onBlock: @escaping () -> Void = {},
+        onCopyShareLink: @escaping () -> Void = {},
         onVote: @escaping (Int) -> Void = { _ in },
         onOpenImageViewer: @escaping ([String], Int) -> Void = { _, _ in }
     ) {
@@ -45,6 +47,7 @@ public struct VoteFeed: View {
         self.onDelete = onDelete
         self.onReport = onReport
         self.onBlock = onBlock
+        self.onCopyShareLink = onCopyShareLink
         self.onVote = onVote
         self.onOpenImageViewer = onOpenImageViewer
     }
@@ -122,7 +125,10 @@ public struct VoteFeed: View {
             }
         )) {
             if let shareURL {
-                ActivityView(activityItems: [shareURL])
+                ActivityView(activityItems: [shareURL]) { activityType, completed in
+                    guard completed, activityType == .copyToPasteboard else { return }
+                    onCopyShareLink()
+                }
                     .presentationDetents(
                         [.medium, .large],
                         selection: $shareSheetDetent
@@ -183,12 +189,25 @@ private enum FeedShareURLBuilder {
 
 private struct ActivityView: UIViewControllerRepresentable {
     let activityItems: [Any]
+    let onComplete: (UIActivity.ActivityType?, Bool) -> Void
+
+    init(
+        activityItems: [Any],
+        onComplete: @escaping (UIActivity.ActivityType?, Bool) -> Void = { _, _ in }
+    ) {
+        self.activityItems = activityItems
+        self.onComplete = onComplete
+    }
 
     func makeUIViewController(context: Context) -> UIActivityViewController {
-        UIActivityViewController(
+        let viewController = UIActivityViewController(
             activityItems: activityItems,
             applicationActivities: nil
         )
+        viewController.completionWithItemsHandler = { activityType, completed, _, _ in
+            onComplete(activityType, completed)
+        }
+        return viewController
     }
 
     func updateUIViewController(_ uiViewController: UIActivityViewController, context: Context) {}

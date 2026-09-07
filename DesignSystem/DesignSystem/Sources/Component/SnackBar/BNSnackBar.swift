@@ -10,6 +10,7 @@ import SwiftUI
 public struct BNSnackBar: View {
     private let item: BNSnackBarItem
     private let iconSize: CGFloat = 16
+    private let width: CGFloat = 351
     private var backgroundColor: Color {
         ColorPalette.gray900
     }
@@ -42,13 +43,14 @@ public struct BNSnackBar: View {
         }
         .padding(.vertical, 12)
         .padding(.horizontal, 14)
+        .frame(width: width)
         .background {
             RoundedRectangle(
                 cornerRadius: 10
             )
             .fill(backgroundColor)
         }
-        .padding(.horizontal, 20)
+        .frame(maxWidth: .infinity, alignment: .center)
         .offset(y: state.offsetY)
         .opacity(state.opacity)
         .animation(
@@ -118,4 +120,3 @@ private struct BNSnackBarPreview: View {
 #Preview {
     BNSnackBarPreview()
 }
-

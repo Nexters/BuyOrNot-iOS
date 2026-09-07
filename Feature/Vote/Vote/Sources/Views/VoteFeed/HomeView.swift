@@ -315,6 +315,7 @@ public struct HomeView: View {
                             onDelete: { Task { await viewModel.deleteFeed(feedId: feed.id) } },
                             onReport: { Task { await viewModel.reportFeed(feedId: feed.id) } },
                             onBlock: { Task { await viewModel.blockUser(userId: feed.userId, userName: feed.userName) } },
+                            onCopyShareLink: viewModel.showShareLinkCopiedSnackBar,
                             onVote: { optionId in
                                 Task { await viewModel.vote(feedId: feed.id, optionId: optionId) }
                             },
@@ -368,6 +369,7 @@ public struct HomeView: View {
                         onDelete: { Task { await viewModel.deleteFeed(feedId: feed.id) } },
                         onReport: { Task { await viewModel.reportFeed(feedId: feed.id) } },
                         onBlock: { Task { await viewModel.blockUser(userId: feed.userId, userName: feed.userName) } },
+                        onCopyShareLink: viewModel.showShareLinkCopiedSnackBar,
                         onVote: { optionId in
                             Task { await viewModel.vote(feedId: feed.id, optionId: optionId) }
                         },

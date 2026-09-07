@@ -88,6 +88,12 @@ public final class HomeViewModel: ObservableObject {
         navigator.presentCreateVote()
     }
 
+    func showShareLinkCopiedSnackBar() {
+        snackBar.addItem(
+            BNSnackBarItem(text: "링크를 복사했어요.")
+        )
+    }
+
     @MainActor
     func refreshNotifications(force: Bool = true) async {
         await notificationStore.refresh(force: force)

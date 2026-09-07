@@ -53,6 +53,12 @@ public final class FeedDetailViewModel: ObservableObject {
         }
     }
 
+    func showShareLinkCopiedSnackBar() {
+        snackBar.addItem(
+            BNSnackBarItem(text: "링크를 복사했어요.")
+        )
+    }
+
     @MainActor
     func deleteFeed(feedId: String) async {
         guard let id = Int(feedId) else { return }
