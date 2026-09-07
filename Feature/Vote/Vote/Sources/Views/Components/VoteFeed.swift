@@ -7,6 +7,7 @@
 
 import SwiftUI
 import SafariServices
+import UIKit
 import DesignSystem
 import Kingfisher
 
@@ -24,6 +25,8 @@ public struct VoteFeed: View {
     @State private var selectedVoteId: Int?
     @State private var showMenu: Bool = false
     @State private var showBlockAlert: Bool = false
+    @State private var shareURL: URL?
+    @State private var shareSheetDetent: PresentationDetent = .medium
 
     public init(
         data: VoteFeedData,
@@ -84,23 +87,7 @@ public struct VoteFeed: View {
             .overlay(alignment: .topTrailing) {
                 if showMenu {
                     FloatingContextMenu(
-                        menuButtons: data.isMine
-                        ? [
-                            FloatingContextMenuButton(text: "삭제하기") {
-                                showMenu = false
-                                onDelete()
-                            }
-                        ]
-                        : [
-                            FloatingContextMenuButton(text: "신고하기") {
-                                showMenu = false
-                                onReport()
-                            },
-                            FloatingContextMenuButton(text: "차단하기") {
-                                showMenu = false
-                                showBlockAlert = true
-                            }
-                        ]
+                        menuButtons: contextMenuButtons
                     )
                     .padding(.top, 50)
                     .padding(.trailing, 20)
@@ -125,11 +112,86 @@ public struct VoteFeed: View {
                 ]
             )
         )
+        .sheet(isPresented: Binding(
+            get: { shareURL != nil },
+            set: {
+                if !$0 {
+                    shareURL = nil
+                    shareSheetDetent = .medium
+                }
+            }
+        )) {
+            if let shareURL {
+                ActivityView(activityItems: [shareURL])
+                    .presentationDetents(
+                        [.medium, .large],
+                        selection: $shareSheetDetent
+                    )
+            }
+        }
         .onChange(of: data.selectedVoteId) { _, newValue in
             guard selectedVoteId == nil, let newValue else { return }
             selectedVoteId = newValue
         }
     }
+
+    private var contextMenuButtons: [FloatingContextMenuButton] {
+        [
+            FloatingContextMenuButton(text: "공유하기") {
+                showMenu = false
+                shareURL = FeedShareURLBuilder.url(feedId: data.id)
+            }
+        ] + feedActionMenuButtons
+    }
+
+    private var feedActionMenuButtons: [FloatingContextMenuButton] {
+        if data.isMine {
+            return [
+                FloatingContextMenuButton(text: "삭제하기") {
+                    showMenu = false
+                    onDelete()
+                }
+            ]
+        }
+
+        return [
+            FloatingContextMenuButton(text: "신고하기") {
+                showMenu = false
+                onReport()
+            },
+            FloatingContextMenuButton(text: "차단하기") {
+                showMenu = false
+                showBlockAlert = true
+            }
+        ]
+    }
+}
+
+private enum FeedShareURLBuilder {
+    private static let scheme = "https"
+    private static let host = "buy-or-not.com"
+    private static let feedPathPrefix = "/feed"
+
+    static func url(feedId: String) -> URL? {
+        var components = URLComponents()
+        components.scheme = scheme
+        components.host = host
+        components.path = "\(feedPathPrefix)/\(feedId)"
+        return components.url
+    }
+}
+
+private struct ActivityView: UIViewControllerRepresentable {
+    let activityItems: [Any]
+
+    func makeUIViewController(context: Context) -> UIActivityViewController {
+        UIActivityViewController(
+            activityItems: activityItems,
+            applicationActivities: nil
+        )
+    }
+
+    func updateUIViewController(_ uiViewController: UIActivityViewController, context: Context) {}
 }
 
 // MARK: - FeedHeader

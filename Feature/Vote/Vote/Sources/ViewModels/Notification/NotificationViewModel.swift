@@ -76,7 +76,7 @@ public final class NotificationViewModel: ObservableObject {
         selectedFilter = filter
         applyStoreSnapshot()
         if notificationStore.state == .idle {
-            await notificationStore.refresh()
+            await notificationStore.refresh(force: true)
         }
     }
 
