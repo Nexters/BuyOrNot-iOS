@@ -62,17 +62,6 @@ public final class LoginViewModel: ObservableObject {
         return text
     }
     
-    var guestLoginText: AttributedString {
-        var text = AttributedString("비회원으로 시작하기")
-        text.underlineStyle = .single
-        text.foregroundColor = ColorPalette.gray700
-        return text
-    }
-    
-    func guestLogin() {
-        delegate?.completeLogin(.guest)
-    }
-    
     func login(with type: LoginType) {
         switch type {
         case .google:

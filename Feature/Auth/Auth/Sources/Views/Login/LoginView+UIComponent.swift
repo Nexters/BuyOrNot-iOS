@@ -77,20 +77,6 @@ extension LoginView {
     }
     
     @ViewBuilder
-    func guestLoginButton() -> some View {
-        Button {
-            viewModel.guestLogin()
-        } label: {
-            BNText("비회원으로 시작하기")
-                .style(style: .c2m, color: ColorPalette.gray700)
-                .underline(color: ColorPalette.gray700)
-                .multilineTextAlignment(.center)
-        }
-        .padding(.top, 18)
-        .padding(.bottom, 26)
-    }
-    
-    @ViewBuilder
     func termText() -> some View {
         BNText(viewModel.policyText)
             .style(style: .c2m, color: ColorPalette.gray600)
@@ -99,6 +85,7 @@ extension LoginView {
                 viewModel.url = url
                 return .handled
             })
+            .padding(.top, 18)
             .padding(.bottom, 40)
     }
 }

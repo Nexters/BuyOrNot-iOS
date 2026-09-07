@@ -77,9 +77,11 @@ extension DIContainer {
 
         container.register(SplashViewModel.self) { (resolver: Resolver, argument: SplashViewModel.Argument) in
             let tokenRepository: TokenRepository = resolver.resolve()
+            let userRepository: UserRepository = resolver.resolve()
             let appUpdateRepository: AppUpdateRepository = resolver.resolve()
             return SplashViewModel(
                 tokenRepository: tokenRepository,
+                userRepository: userRepository,
                 appUpdateRepository: appUpdateRepository,
                 argument: argument
             )

@@ -15,15 +15,18 @@ public final class SplashViewModel: ObservableObject {
     @Published var alertConfig: BNAlertConfig?
 
     private let tokenRepository: TokenRepository
+    private let userRepository: UserRepository
     private let appUpdateRepository: AppUpdateRepository
     private let delegate: SplashDelegate?
     
     public init(
         tokenRepository: TokenRepository,
+        userRepository: UserRepository,
         appUpdateRepository: AppUpdateRepository,
         argument: SplashViewModel.Argument
     ) {
         self.tokenRepository = tokenRepository
+        self.userRepository = userRepository
         self.appUpdateRepository = appUpdateRepository
         self.delegate = argument.delegate
     }
@@ -59,7 +62,7 @@ public final class SplashViewModel: ObservableObject {
             return
         }
 
-        completeSplash()
+        await completeSplash()
     }
     
     func openAppStore() {
@@ -73,18 +76,38 @@ public final class SplashViewModel: ObservableObject {
     }
     
     private func didTapSoftUpdateLater() {
-        completeSplash()
+        Task {
+            await completeSplash()
+        }
     }
 
     private func didTapSoftUpdateNow() {
         openAppStore()
-        completeSplash()
+        Task {
+            await completeSplash()
+        }
     }
 
-    private func completeSplash() {
-        let token = tokenRepository.getToken()
-        let authState: AuthState = token.isEmpty ? .guest : .member
+    @MainActor
+    private func completeSplash() async {
+        let authState = await validatedAuthState()
         delegate?.completeSplash(authState)
+    }
+
+    private func validatedAuthState() async -> AuthState {
+        let token = tokenRepository.getToken()
+        guard token.isEmpty == false else {
+            return .guest
+        }
+
+        do {
+            _ = try await userRepository.getMe()
+            return .member
+        } catch {
+            tokenRepository.removeToken()
+            userRepository.clearCachedUser()
+            return .guest
+        }
     }
 
     private func forceUpdateAlertConfig() -> BNAlertConfig {
