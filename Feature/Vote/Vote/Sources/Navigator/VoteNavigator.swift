@@ -9,7 +9,6 @@ public protocol VoteNavigator {
     func navigateToHome()
     func navigateToNotification()
     func navigateToMyPage()
-    func navigateToLogin()
     func presentCreateVote()
     func navigateToFeedDetail(feedId: Int)
 }

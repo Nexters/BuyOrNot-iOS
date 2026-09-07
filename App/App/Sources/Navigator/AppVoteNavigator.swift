@@ -9,14 +9,9 @@ import Vote
 
 final class AppVoteNavigator: VoteNavigator {
     private let router: Router
-    private let onNavigateToLogin: () -> Void
 
-    init(
-        router: Router,
-        onNavigateToLogin: @escaping () -> Void
-    ) {
+    init(router: Router) {
         self.router = router
-        self.onNavigateToLogin = onNavigateToLogin
     }
 
     func navigateToHome() {
@@ -29,10 +24,6 @@ final class AppVoteNavigator: VoteNavigator {
 
     func navigateToMyPage() {
         router.navigate(to: VoteDestination.myPage)
-    }
-
-    func navigateToLogin() {
-        onNavigateToLogin()
     }
 
     func presentCreateVote() {

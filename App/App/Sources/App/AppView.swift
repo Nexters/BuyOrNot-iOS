@@ -36,15 +36,7 @@ struct AppView: View {
     }
     
     private var voteNavigator: VoteNavigator {
-        AppVoteNavigator(
-            router: router,
-            onNavigateToLogin: {
-                router.popToRoot()
-                withAnimation(.easeInOut(duration: 0.3)) {
-                    viewModel.appDestination = .login
-                }
-            }
-        )
+        AppVoteNavigator(router: router)
     }
     
     init(viewModel: AppViewModel) {

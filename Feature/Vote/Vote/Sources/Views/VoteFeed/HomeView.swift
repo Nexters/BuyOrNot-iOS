@@ -73,11 +73,9 @@ public struct HomeView: View {
             VStack(spacing: 0) {
                 if showNavigationBar {
                     NavigationBar(
-                        isGuest: !viewModel.isAuthenticated,
                         notificationCount: viewModel.notificationCount,
                         onNotificationTap: viewModel.didTapNotification,
-                        onProfileTap: viewModel.didTapProfile,
-                        onLoginTap: viewModel.didTapLogin
+                        onProfileTap: viewModel.didTapProfile
                     )
                     .background(Color.white)
                     .transition(.move(edge: .top).combined(with: .opacity))
@@ -86,7 +84,7 @@ public struct HomeView: View {
 
                 FeedSegmentedControl(
                     selectedTab: $selectedTab,
-                    tabs: viewModel.isAuthenticated ? FeedTab.allCases : [.voteFeed]
+                    tabs: FeedTab.allCases
                 )
                 .background(Color.white)
                 .zIndex(2)
@@ -695,9 +693,6 @@ private struct PreviewFeedRepository: FeedRepository {
     func voteFeed(feedId: Int, choice: Domain.VoteChoice) async throws -> Domain.VoteResult {
         VoteResult(feedId: feedId, choice: choice, yesCount: 0, noCount: 0, totalCount: 0)
     }
-    func voteGuestFeed(feedId: Int, choice: Domain.VoteChoice) async throws -> Domain.VoteResult {
-        VoteResult(feedId: feedId, choice: choice, yesCount: 0, noCount: 0, totalCount: 0)
-    }
     func reportVoteFeed(feedId: Int) async throws {}
     func deleteVoteFeed(feedId: Int) async throws {}
     func getFeedDetail(feedId: Int) async throws -> Vote {
@@ -754,7 +749,6 @@ private struct MockVoteNavigator: VoteNavigator {
     func navigateToHome() {}
     func navigateToNotification() {}
     func navigateToMyPage() {}
-    func navigateToLogin() {}
     func presentCreateVote() {}
     func navigateToFeedDetail(feedId: Int) {}
 }

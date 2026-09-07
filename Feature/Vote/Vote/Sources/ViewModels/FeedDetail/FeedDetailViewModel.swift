@@ -110,12 +110,7 @@ public final class FeedDetailViewModel: ObservableObject {
     }
 
     private func submitVote(feedId: Int, choice: VoteChoice) async throws -> VoteResult {
-#if DEBUG
-        if currentUserId == nil {
-            return try await feedRepository.voteGuestFeed(feedId: feedId, choice: choice)
-        }
-#endif
-        return try await feedRepository.voteFeed(feedId: feedId, choice: choice)
+        try await feedRepository.voteFeed(feedId: feedId, choice: choice)
     }
 
     private func applyVoteResult(_ result: VoteResult, selectedOptionId: Int) {
@@ -169,7 +164,7 @@ public final class FeedDetailViewModel: ObservableObject {
             case .none: return nil
             }
         }()
-        let isMyFeed = currentUserId != nil && vote.author.id == currentUserId
+        let isMyFeed = vote.author.id == currentUserId
 
         return VoteFeedData(
             id: String(vote.feedId),
@@ -194,7 +189,7 @@ public final class FeedDetailViewModel: ObservableObject {
             isPeriodDone: vote.voteStatus == .closed,
             isMine: isMyFeed,
             isVotingLocked: isMyFeed,
-            canShowMenu: currentUserId != nil
+            canShowMenu: true
         )
     }
 

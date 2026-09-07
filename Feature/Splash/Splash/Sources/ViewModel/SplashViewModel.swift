@@ -97,7 +97,7 @@ public final class SplashViewModel: ObservableObject {
     private func validatedAuthState() async -> AuthState {
         let token = tokenRepository.getToken()
         guard token.isEmpty == false else {
-            return .guest
+            return .unauthenticated
         }
 
         do {
@@ -106,7 +106,7 @@ public final class SplashViewModel: ObservableObject {
         } catch {
             tokenRepository.removeToken()
             userRepository.clearCachedUser()
-            return .guest
+            return .unauthenticated
         }
     }
 

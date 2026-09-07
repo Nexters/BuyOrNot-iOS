@@ -32,7 +32,7 @@ extension AppViewModel: SplashDelegate {
             switch result {
             case .member:
                 appDestination = .main
-            case .guest:
+            case .unauthenticated:
                 appDestination = .login
             }
         }

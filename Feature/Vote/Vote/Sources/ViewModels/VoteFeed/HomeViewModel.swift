@@ -81,31 +81,15 @@ public final class HomeViewModel: ObservableObject {
     }
 
     func didTapProfile() {
-        guardAuthenticated {
-            navigator.navigateToMyPage()
-        }
-    }
-
-    func didTapLogin() {
-        navigator.navigateToLogin()
+        navigator.navigateToMyPage()
     }
 
     func didTapCreateVote() {
-        guardAuthenticated {
-            navigator.presentCreateVote()
-        }
-    }
-
-    var isAuthenticated: Bool {
-        currentUserId != nil
+        navigator.presentCreateVote()
     }
 
     @MainActor
     func refreshNotifications(force: Bool = true) async {
-        guard isAuthenticated else {
-            await notificationStore.clear()
-            return
-        }
         await notificationStore.refresh(force: force)
     }
 
@@ -333,22 +317,14 @@ public final class HomeViewModel: ObservableObject {
         }
     }
 
-    private func guardAuthenticated(_ action: () -> Void) {
-        guard userRepository.getCachedUser() != nil else {
-            navigator.navigateToLogin()
-            return
-        }
-        action()
-    }
-
     private func bindNotificationStore() {
-        notificationCount = isAuthenticated ? notificationStore.unreadCount : 0
+        notificationCount = notificationStore.unreadCount
 
         notificationStore.unreadCountPublisher
             .receive(on: DispatchQueue.main)
             .sink { [weak self] unreadCount in
                 guard let self else { return }
-                self.notificationCount = self.isAuthenticated ? unreadCount : 0
+                self.notificationCount = unreadCount
             }
             .store(in: &anyCancellable)
     }
@@ -378,12 +354,7 @@ public final class HomeViewModel: ObservableObject {
     }
 
     private func submitVote(feedId: Int, choice: VoteChoice) async throws -> VoteResult {
-#if DEBUG
-        if currentUserId == nil {
-            return try await feedRepository.voteGuestFeed(feedId: feedId, choice: choice)
-        }
-#endif
-        return try await feedRepository.voteFeed(feedId: feedId, choice: choice)
+        try await feedRepository.voteFeed(feedId: feedId, choice: choice)
     }
 
     private func applyVoteResult(_ result: VoteResult, selectedOptionId: Int) {
@@ -448,7 +419,7 @@ public final class HomeViewModel: ObservableObject {
             case .none: return nil
             }
         }()
-        let isMyFeed = isMine || (currentUserId != nil && vote.author.id == currentUserId)
+        let isMyFeed = isMine || vote.author.id == currentUserId
 
         return VoteFeedData(
             id: String(vote.feedId),
@@ -473,7 +444,7 @@ public final class HomeViewModel: ObservableObject {
             isPeriodDone: vote.voteStatus == .closed,
             isMine: isMyFeed,
             isVotingLocked: isMyFeed,
-            canShowMenu: isAuthenticated
+            canShowMenu: true
         )
     }
 
