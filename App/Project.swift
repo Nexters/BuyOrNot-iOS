@@ -8,12 +8,13 @@
 import ProjectDescription
 import ProjectDescriptionHelpers
 
-let version = "0.2.2"
+let version = "0.2.3"
 let build = 0
 
 let project = Module.app.project(
     dependencies: [
         Module.core.toDependency,
+        Module.combineReactor.toDependency,
         Module.Feature.splash.toDependency,
         Module.Feature.auth.toDependency,
         Module.Feature.vote.toDependency,

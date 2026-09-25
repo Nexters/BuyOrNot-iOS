@@ -14,6 +14,9 @@ public enum Module: String, CaseIterable {
     
     /// 전역 유틸리티 및 공통 모듈 프로젝트
     case core = "Core"
+
+    /// Combine 기반 Reactor 아키텍처 모듈
+    case combineReactor = "CombineReactor"
     
     /// 디자인 시스템 프로젝트
     case designSystem = "DesignSystem"

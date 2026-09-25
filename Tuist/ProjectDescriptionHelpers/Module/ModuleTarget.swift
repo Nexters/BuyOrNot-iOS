@@ -14,6 +14,13 @@ public protocol ModuleTarget: ModuleName {
         entitlements: Entitlements?,
         settings: Settings?
     ) -> Target
+    
+    func testTarget(
+        dependencies: [TargetDependency],
+        infoPlist: InfoPlist,
+        settings: Settings?
+    ) -> Target
+    
     var product: Product { get }
 }
 
@@ -24,6 +31,10 @@ public extension ModuleTarget {
             result += ".\(moduleName.lowercased())"
         }
         return result
+    }
+
+    private var testBundleId: String {
+        "\(ProjectEnvironment.bundleIdPrefix).\(moduleName.lowercased())Tests"
     }
     
     func target(
@@ -42,6 +53,24 @@ public extension ModuleTarget {
             sources: ["\(moduleName)/Sources/**"],
             resources: ["\(moduleName)/Resources/**"],
             entitlements: entitlements,
+            dependencies: dependencies,
+            settings: settings,
+        )
+    }
+
+    func testTarget(
+        dependencies: [TargetDependency],
+        infoPlist: InfoPlist = .default,
+        settings: Settings? = nil
+    ) -> Target {
+        .target(
+            name: "\(moduleName)Tests",
+            destinations: .iOS,
+            product: .unitTests,
+            bundleId: testBundleId,
+            deploymentTargets: ProjectEnvironment.deploymentTarget,
+            infoPlist: infoPlist,
+            sources: ["\(moduleName)/Tests/**"],
             dependencies: dependencies,
             settings: settings,
         )

@@ -10,6 +10,7 @@ import ProjectDescriptionHelpers
 
 let project = Module.Feature.auth.project(
     dependencies: [
+        Module.combineReactor.toDependency,
         Module.core.toDependency,
         Module.domain.toDependency,
         Module.designSystem.toDependency,
