@@ -16,7 +16,9 @@ public protocol ModuleProject: ModuleScheme, ModuleTarget, ModuleDependency {
         hasTests: Bool,
         testDependencies: [TargetDependency],
         testInfoPlist: InfoPlist,
-        testSettings: Settings?
+        testSettings: Settings?,
+        schemes: [Scheme]?,
+        options: Project.Options
     ) -> Project
 }
 
@@ -29,7 +31,9 @@ extension ModuleProject {
         hasTests: Bool = false,
         testDependencies: [TargetDependency] = [],
         testInfoPlist: InfoPlist = .default,
-        testSettings: Settings? = nil
+        testSettings: Settings? = nil,
+        schemes: [Scheme]? = nil,
+        options: Project.Options = .options()
     ) -> Project {
         var targets = [
             target(
@@ -52,10 +56,9 @@ extension ModuleProject {
 
         return Project(
             name: moduleName,
+            options: options,
             targets: targets,
-            schemes: [
-                scheme
-            ],
+            schemes: schemes ?? [scheme],
         )
     }
 }

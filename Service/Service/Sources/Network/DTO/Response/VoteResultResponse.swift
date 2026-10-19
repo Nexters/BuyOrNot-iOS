@@ -14,4 +14,5 @@ struct VoteResultResponse: Decodable {
     let noCount: Int
     let totalCount: Int
     let myProfileImage: String
+    let feedImageUrl: String?
 }

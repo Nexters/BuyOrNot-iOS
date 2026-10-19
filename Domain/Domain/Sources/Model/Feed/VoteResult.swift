@@ -12,6 +12,7 @@ public struct VoteResult {
     public let noCount: Int
     public let totalCount: Int
     public let myProfileImage: String
+    public let feedImageURL: String?
 
     public init(
         feedId: Int,
@@ -19,7 +20,8 @@ public struct VoteResult {
         yesCount: Int,
         noCount: Int,
         totalCount: Int,
-        myProfileImage: String = ""
+        myProfileImage: String = "",
+        feedImageURL: String? = nil
     ) {
         self.feedId = feedId
         self.choice = choice
@@ -27,5 +29,6 @@ public struct VoteResult {
         self.noCount = noCount
         self.totalCount = totalCount
         self.myProfileImage = myProfileImage
+        self.feedImageURL = feedImageURL
     }
 }

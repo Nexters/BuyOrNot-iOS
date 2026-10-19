@@ -26,12 +26,24 @@ extension ImageCropAnchors {
         [topLeft, topRight, bottomRight, bottomLeft]
     }
 
-    var minX: CGFloat { min(topLeft.x, bottomLeft.x) }
-    var maxX: CGFloat { max(topRight.x, bottomRight.x) }
-    var minY: CGFloat { min(topLeft.y, topRight.y) }
-    var maxY: CGFloat { max(bottomLeft.y, bottomRight.y) }
-    var width: CGFloat { maxX - minX }
-    var height: CGFloat { maxY - minY }
+    var minX: CGFloat {
+        min(topLeft.x, bottomLeft.x)
+    }
+    var maxX: CGFloat {
+        max(topRight.x, bottomRight.x)
+    }
+    var minY: CGFloat {
+        min(topLeft.y, topRight.y)
+    }
+    var maxY: CGFloat {
+        max(bottomLeft.y, bottomRight.y)
+    }
+    var width: CGFloat {
+        maxX - minX
+    }
+    var height: CGFloat {
+        maxY - minY
+    }
 
     var center: CGPoint {
         CGPoint(x: (minX + maxX) / 2, y: (minY + maxY) / 2)

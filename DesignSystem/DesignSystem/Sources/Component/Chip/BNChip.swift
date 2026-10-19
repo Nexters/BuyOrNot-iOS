@@ -2,80 +2,67 @@
 //  BNChip.swift
 //  DesignSystem
 //
-//  Created by 이조은 on 2/6/26.
+//  Created by 문종식 on 2026/09/28.
 //
 
-import SwiftUI
+import Core
+import SnapKit
+import UIKit
 
-public struct BNChip: View {
+public final class BNChip: UIControl {
     public enum ChipState {
         case selected
         case unselected
         case hover
     }
-    
+
     private let title: String
-    private let state: ChipState
+    private var chipState: ChipState
     private let onTap: () -> Void
-    
+    private let label = BNText("")
+
     public init(
         title: String,
         state: ChipState = .unselected,
         onTap: @escaping () -> Void = {}
     ) {
         self.title = title
-        self.state = state
+        self.chipState = state
         self.onTap = onTap
+        super.init(frame: .zero)
+        setupUI()
     }
-    
-    public var body: some View {
-        Button {
-            var transaction = Transaction(animation: nil)
-            transaction.disablesAnimations = true
-            withTransaction(transaction) {
-                onTap()
-            }
-        } label: {
-            BNText(title)
-                .style(style: fontStyle, color: foregroundColor)
-                .padding(.horizontal, 12)
-                .padding(.vertical, 10)
-                .frame(height: 36)
-                .background {
-                    Capsule().fill(backgroundColor)
-                }
-                .overlay {
-                    if state == .unselected {
-                        Capsule()
-                            .strokeBorder(ColorPalette.gray300, lineWidth: 1)
-                    }
-                }
-                .animation(.none, value: state)
-        }
-        .buttonStyle(NoFeedbackButtonStyle())
+
+    @available(*, unavailable)
+    required init?(coder: NSCoder) {
+        fatalError("init(coder:) has not been implemented")
     }
-    
-    // MARK: - Computed Properties
+
+    public func update(state: ChipState) {
+        chipState = state
+        applyAppearance()
+    }
+
     private var fontStyle: BNFontStyle {
-        switch state {
+        switch chipState {
         case .selected:
             return .s5sb
         case .unselected, .hover:
             return .b5m
         }
     }
-    
-    private var foregroundColor: Color {
-        switch state {
+
+    private var foregroundColor: UIColor {
+        switch chipState {
         case .selected:
             return ColorPalette.gray0
         case .unselected, .hover:
             return ColorPalette.gray950
         }
     }
-    
-    private var backgroundColor: Color {
-        switch state {
+
+    private var fillColor: UIColor {
+        switch chipState {
         case .selected:
             return ColorPalette.gray950
         case .unselected:
@@ -84,42 +71,28 @@ public struct BNChip: View {
             return ColorPalette.gray200
         }
     }
-}
 
-private struct NoFeedbackButtonStyle: ButtonStyle {
-    func makeBody(configuration: Configuration) -> some View {
-        configuration.label
-    }
-}
-
-// MARK: - Preview
-
-#Preview {
-    let _ = BNFont.loadFonts()
-    let titles: [String] = [
-        "Chip",
-        "Long Long Chip",
-        "한글칩",
-        "엄청 긴 긴 한글칩",
-    ]
-    let states: [BNChip.ChipState] = [
-        .selected,
-        .unselected,
-        .hover
-    ]
-    
-    VStack {
-        ForEach(titles, id: \.self) { title in
-            HStack(spacing: 16) {
-                ForEach(states, id: \.self) { state in
-                    BNChip(
-                        title: title,
-                        state: state,
-                        onTap: { print("\(state) tapped") }
-                    )
-                }
-            }
+    private func setupUI() {
+        layer.cornerRadius = 18
+        addSubview(label)
+        label.text = title
+        label.snp.makeConstraints {
+            $0.leading.trailing.equalToSuperview().inset(12)
+            $0.top.bottom.equalToSuperview().inset(10)
         }
+        snp.makeConstraints {
+            $0.height.equalTo(36)
+        }
+        addAction { [weak self] _ in
+            self?.onTap()
+        }
+        applyAppearance()
     }
-    .padding()
+
+    private func applyAppearance() {
+        label.apply(style: fontStyle, color: foregroundColor)
+        backgroundColor = fillColor
+        layer.borderWidth = chipState == .unselected ? 1 : 0
+        layer.borderColor = ColorPalette.gray300.cgColor
+    }
 }

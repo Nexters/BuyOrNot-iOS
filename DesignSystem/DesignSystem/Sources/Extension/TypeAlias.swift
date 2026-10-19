@@ -6,3 +6,4 @@
 //
 
 public typealias VoidCallBack = () -> Void
+public typealias AsyncVoidCallBack = () async -> Void

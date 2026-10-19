@@ -2,10 +2,10 @@
 //  BNFontStyle.swift
 //  DesignSystem
 //
-//  Created by 문종식 on 1/21/26.
+//  Created by 문종식 on 2026/09/28.
 //
 
-import SwiftUI
+import UIKit
 
 public enum BNFontStyle: String, CaseIterable {
     /// Display

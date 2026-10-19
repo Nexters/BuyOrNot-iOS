@@ -2,68 +2,42 @@
 //  BNImage.swift
 //  DesignSystem
 //
-//  Created by 문종식 on 1/27/26.
+//  Created by 문종식 on 2026/09/28.
 //
 
-import SwiftUI
+import SnapKit
+import UIKit
 
-public typealias BNImage = Image
-
-public extension BNImage {
-    init(_ asset: BNImageAsset) {
-        self = Image(asset.rawValue, bundle: .module)
-    }
-    
-    func style(
-        color: Color,
-        size: CGFloat,
-        contentMode: ContentMode = .fit
-    ) -> some View {
-        self.style(
-            color: color,
-            size: BNImageSize(size),
-            contentMode: contentMode
-        )
-    }
-    
-    /// BNImage 전용 Style Modifier
-    func style(
-        color: Color,
-        size: BNImageSize? = nil,
-        contentMode: ContentMode = .fit
-    ) -> some View {
-        @ViewBuilder var image: some View {
-            switch size {
-            case .some(let size):
-                self.resizable()
-                    .aspectRatio(contentMode: contentMode)
-                    .foregroundStyle(color)
-                    .frame(width: size.width, height: size.height)
-            case .none:
-                self.aspectRatio(contentMode: contentMode)
-                    .foregroundStyle(color)
-            }
-        }
-        return image
+public enum BNImage {
+    public static func image(_ asset: BNImageAsset) -> UIImage? {
+        UIImage(named: asset.rawValue, in: .designSystem, compatibleWith: nil)
     }
 }
 
-#Preview {
-    VStack(spacing: 10) {
-        BNImage(.notification)
-            .style(
-                color: ColorPalette.red100,
-                size: 30,
-            )
-        BNImage(.product)
-            .style(
-                color: ColorPalette.blue100,
-                size: 10
-            )
-        BNImage(.completed)
-            .style(
-                color: ColorPalette.gray800,
-                size: 20
-            )
+public final class BNImageView: UIImageView {
+    public init(
+        _ asset: BNImageAsset,
+        tintColor: UIColor? = nil,
+        size: BNImageSize? = nil,
+        contentMode: UIView.ContentMode = .scaleAspectFit
+    ) {
+        super.init(image: BNImage.image(asset)?.withRenderingMode(tintColor == nil ? .automatic : .alwaysTemplate))
+        self.contentMode = contentMode
+        self.tintColor = tintColor
+        if let size {
+            snp.makeConstraints {
+                if let width = size.width {
+                    $0.width.equalTo(width)
+                }
+                if let height = size.height {
+                    $0.height.equalTo(height)
+                }
+            }
+        }
+    }
+
+    @available(*, unavailable)
+    required init?(coder: NSCoder) {
+        fatalError("init(coder:) has not been implemented")
     }
 }

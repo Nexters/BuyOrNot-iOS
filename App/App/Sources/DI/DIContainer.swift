@@ -1,20 +1,19 @@
 //
-//  PlaceHolder.swift
+//  DIContainer.swift
 //  Manifests
 //
 //  Created by 문종식 on 1/18/26.
 //
 
 import Swinject
-import SwiftUI
 
-final class DIContainer: ObservableObject {
+final class DIContainer {
     private let container = Container()
     
     init() {
         registerRepositories(container)
         registerUseCases(container)
-        registerViewModels(container)
+        registerReactors(container)
     }
     
     func resolve<T>() -> T {

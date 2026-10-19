@@ -10,5 +10,6 @@ public protocol VoteNavigator {
     func navigateToNotification()
     func navigateToMyPage()
     func presentCreateVote()
+    func navigateToFeedComments(feedId: Int, focusInput: Bool)
     func navigateToFeedDetail(feedId: Int)
 }

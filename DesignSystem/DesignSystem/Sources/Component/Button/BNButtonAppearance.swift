@@ -2,18 +2,18 @@
 //  BNButtonAppearance.swift
 //  DesignSystem
 //
-//  Created by 문종식 on 2/1/26.
+//  Created by 문종식 on 2026/09/28.
 //
 
-import SwiftUI
+import UIKit
 
 struct BNButtonAppearance {
-    let backgroundColor: Color
-    let textColor: Color
+    let backgroundColor: UIColor
+    let textColor: UIColor
     let textStyle: BNFontStyle
     let cornerRadius: CGFloat
     let borderWidth: CGFloat
-    let borderColor: Color
+    let borderColor: UIColor
     let verticalPadding: CGFloat
     let horizontalPadding: CGFloat
     
@@ -26,7 +26,7 @@ struct BNButtonAppearance {
             self.textStyle = .t2b
             self.cornerRadius = 14
             self.borderWidth = 0
-            self.borderColor = .clear
+            self.borderColor = UIColor.clear
             self.verticalPadding = 15
             self.horizontalPadding = 0
             switch state {
@@ -41,7 +41,7 @@ struct BNButtonAppearance {
             self.textStyle = .t2b
             self.cornerRadius = 14
             self.borderWidth = 0
-            self.borderColor = .clear
+            self.borderColor = UIColor.clear
             self.verticalPadding = 15
             self.horizontalPadding = 0
             switch state {
@@ -56,7 +56,7 @@ struct BNButtonAppearance {
             self.textStyle = .s5sb
             self.cornerRadius = 10
             self.borderWidth = 0
-            self.borderColor = .clear
+            self.borderColor = UIColor.clear
             self.verticalPadding = 12
             self.horizontalPadding = 12
             switch state {
@@ -86,7 +86,7 @@ struct BNButtonAppearance {
             self.textStyle = .s5sb
             self.cornerRadius = 20
             self.borderWidth = 0
-            self.borderColor = .clear
+            self.borderColor = UIColor.clear
             self.verticalPadding = 12
             self.horizontalPadding = 12
             switch state {

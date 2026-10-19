@@ -9,12 +9,14 @@ import ProjectDescription
 import ProjectDescriptionHelpers
 
 let version = "0.2.3"
-let build = 0
+let build = 1
 
 let project = Module.app.project(
     dependencies: [
         Module.core.toDependency,
         Module.combineReactor.toDependency,
+        Module.sharedStore.toDependency,
+        Module.designSystem.toDependency,
         Module.Feature.splash.toDependency,
         Module.Feature.auth.toDependency,
         Module.Feature.vote.toDependency,
@@ -23,6 +25,7 @@ let project = Module.app.project(
         .external(name: "KakaoSDKAuth"),
         .external(name: "FirebaseMessaging"),
         .external(name: "FirebaseRemoteConfig"),
+        .external(name: "SnapKit"),
     ],
     infoPlist: .extendingDefault(
         with: getAppInfoPlistValues()
@@ -46,7 +49,26 @@ let project = Module.app.project(
             ),
         ]
     ),
+    schemes: [
+        appScheme(name: "App-Debug", configuration: .debug),
+        appScheme(name: "App-Release", configuration: .release),
+    ],
+    options: .options(automaticSchemesOptions: .disabled)
 )
+
+private func appScheme(name: String, configuration: ConfigurationName) -> Scheme {
+    let target = TargetReference.target(Module.app.moduleName)
+    return .scheme(
+        name: name,
+        shared: true,
+        buildAction: .buildAction(targets: [target]),
+        testAction: .targets([], configuration: configuration),
+        runAction: .runAction(configuration: configuration, executable: target),
+        archiveAction: .archiveAction(configuration: configuration),
+        profileAction: .profileAction(configuration: configuration),
+        analyzeAction: .analyzeAction(configuration: configuration)
+    )
+}
 
 private func getAppInfoPlistValues() -> [String: Plist.Value] {
     var values: [String: Plist.Value] = [
@@ -66,6 +88,17 @@ private func getAppInfoPlistValues() -> [String: Plist.Value] {
             "살까말까",
         "UIUserInterfaceStyle":
             "Light",
+        "UIApplicationSceneManifest": .dictionary([
+            "UIApplicationSupportsMultipleScenes": .boolean(false),
+            "UISceneConfigurations": .dictionary([
+                "UIWindowSceneSessionRoleApplication": .array([
+                    .dictionary([
+                        "UISceneConfigurationName": .string("Default Configuration"),
+                        "UISceneDelegateClassName": .string("$(PRODUCT_MODULE_NAME).SceneDelegate"),
+                    ]),
+                ]),
+            ]),
+        ]),
         "NSPhotoLibraryAddUsageDescription":
             "투표 등록 시 사진을 등록하기 위해서 앨범 접근 권한이 필요합니다.",
         "NSPhotoLibraryUsageDescription":

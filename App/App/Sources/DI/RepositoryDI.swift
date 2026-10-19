@@ -24,6 +24,10 @@ extension DIContainer {
             UserRepositoryImpl()
         }
         
+        container.register(CommentRepository.self) { _ in
+            CommentRepositoryImpl()
+        }
+
         container.register(FeedRepository.self) { _ in
             FeedRepositoryImpl()
         }

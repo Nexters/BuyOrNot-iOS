@@ -15,10 +15,10 @@ let project = Module.Feature.auth.project(
         Module.domain.toDependency,
         Module.designSystem.toDependency,
         .external(name: "GoogleSignIn"),
-        .external(name: "GoogleSignInSwift"),
         .external(name: "KakaoSDKCommon"),
         .external(name: "KakaoSDKAuth"),
         .external(name: "KakaoSDKUser"),
         .external(name: "Kingfisher"),
+        .external(name: "SnapKit"),
     ],
 )

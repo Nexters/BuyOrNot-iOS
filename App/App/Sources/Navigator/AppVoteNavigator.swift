@@ -30,6 +30,10 @@ final class AppVoteNavigator: VoteNavigator {
         router.showCreateVote = true
     }
 
+    func navigateToFeedComments(feedId: Int, focusInput: Bool) {
+        router.navigate(to: VoteDestination.feedComments(feedId: feedId, focusInput: focusInput))
+    }
+
     func navigateToFeedDetail(feedId: Int) {
         router.navigate(to: VoteDestination.feedDetail(feedId: feedId))
     }

@@ -37,7 +37,13 @@ extension FeedsResponse {
                 VoteChoice(rawValue: $0)
             },
             link: self.link,
-            title: self.title
+            title: self.title,
+            commentCount: self.commentCount ?? 0,
+            latestComment: self.latestComment.map {
+                CommentPreview(authorType: $0.authorType == "GUEST" ? .guest : .member, nickname: $0.nickname,
+                               profileImage: $0.profileImage, content: $0.content, isAuthor: $0.isAuthor,
+                               voteChoice: $0.voteChoice.flatMap(VoteChoice.init(rawValue:)))
+            }
         )
     }
 

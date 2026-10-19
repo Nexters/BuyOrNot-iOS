@@ -22,7 +22,11 @@ public enum APIConstants {
     }
     
     private static var buildScheme: BuildScheme {
+        #if DEBUG
+        .debug
+        #else
         .release
+        #endif
     }
     
     public static var baseURL: String? {

@@ -2,13 +2,18 @@
 //  FloatingContextMenuButton.swift
 //  DesignSystem
 //
-//  Created by 문종식 on 1/28/26.
+//  Created by 문종식 on 2026/09/28.
 //
 
-import SwiftUI
+import Core
+import SnapKit
+import UIKit
 
-public struct FloatingContextMenuButton: View {
-    
+public final class FloatingContextMenuButton: UIControl {
+    private let icon: BNImageAsset?
+    private let text: String
+    private let action: () -> Void
+
     public init(
         icon: BNImageAsset? = nil,
         text: String,
@@ -17,48 +22,45 @@ public struct FloatingContextMenuButton: View {
         self.icon = icon
         self.text = text
         self.action = action
+        super.init(frame: .zero)
+        setupUI()
     }
     
-    private let icon: BNImageAsset?
-    private let text: String
-    private let action: () -> Void
-    
-    @State private var isPressing: Bool = false
-    
-    private var backgroundColor: Color {
-        isPressing ? ColorPalette.gray200 : ColorPalette.gray0
+    @available(*, unavailable)
+    required init?(coder: NSCoder) {
+        fatalError("init(coder:) has not been implemented")
     }
-    
-    public var body: some View {
-        HStack(spacing: 6) {
-            if let icon {
-                BNImage(icon)
-                    .style(
-                        color: ColorPalette.gray800,
-                        size: 14
-                    )
-            }
-            
-            BNText(text)
-                .style(
-                    style: .b3m,
-                    color: ColorPalette.gray800
-                )
+
+    public override var isHighlighted: Bool {
+        didSet {
+            backgroundColor = isHighlighted ? ColorPalette.gray200 : ColorPalette.gray0
         }
-        .padding(.horizontal, 12)
-        .padding(.vertical, 8)
-        .background {
-            RoundedRectangle(cornerRadius: 8)
-                .fill(backgroundColor)
+    }
+
+    private func setupUI() {
+        backgroundColor = ColorPalette.gray0
+        layer.cornerRadius = 8
+
+        let stackView = UIStackView()
+        stackView.isUserInteractionEnabled = false
+        stackView.axis = .horizontal
+        stackView.spacing = 6
+        stackView.alignment = .center
+
+        if let icon {
+            stackView.addArrangedSubview(
+                BNImageView(icon, tintColor: ColorPalette.gray800, size: BNImageSize(14))
+            )
         }
-        .onTapGesture {
-            action()
+        stackView.addArrangedSubview(BNText(text, style: .b3m, color: ColorPalette.gray800))
+
+        addSubview(stackView)
+        stackView.snp.makeConstraints {
+            $0.leading.trailing.equalToSuperview().inset(12)
+            $0.top.bottom.equalToSuperview().inset(8)
         }
-        .onLongPressGesture(
-            minimumDuration: .infinity,
-            perform: {}
-        ) { isPressing in
-            self.isPressing = isPressing
+        addAction { [weak self] _ in
+            self?.action()
         }
     }
 }

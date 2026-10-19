@@ -5,10 +5,7 @@
 //  Created by 문종식 on 2/7/26.
 //
 
-import SwiftUI
-import DesignSystem
-
-enum AccountSettingMenu: Hashable, CaseIterable, MenuTileItem {
+public enum AccountSettingMenu: Hashable, CaseIterable {
     case email
     case logout
     case deleteAccount
@@ -33,12 +30,4 @@ enum AccountSettingMenu: Hashable, CaseIterable, MenuTileItem {
         }
     }
     
-    var textColor: Color {
-        switch self {
-        case .email, .logout:
-                ColorPalette.gray950
-        case  .deleteAccount:
-                ColorPalette.red100
-        }
-    }
 }

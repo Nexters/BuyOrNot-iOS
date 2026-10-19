@@ -26,6 +26,7 @@ struct KakaoAuth {
 #if DEBUG
             print("🚨 Kakao Login: AppKey is nil")
 #endif
+            completeHandler(nil)
             return
         }
         KakaoSDK.initSDK(appKey: appKey)

@@ -2,30 +2,38 @@
 //  WebView.swift
 //  DesignSystem
 //
-//  Created by 문종식 on 2/13/26.
+//  Created by 문종식 on 2026/09/28.
 //
 
-import SwiftUI
+import UIKit
 import WebKit
 
-public struct BNWebView: UIViewRepresentable {
-    private let url: URL?
-    
+public final class BNWebView: WKWebView {
+    private let initialURL: URL?
+
+    public init() {
+        self.initialURL = nil
+        super.init(frame: .zero, configuration: WKWebViewConfiguration())
+    }
+
     public init(urlString: String) {
-        self.url = URL(string: urlString)
+        self.initialURL = URL(string: urlString)
+        super.init(frame: .zero, configuration: WKWebViewConfiguration())
+        setupUI()
     }
-    
+
     public init(url: URL) {
-        self.url = url
+        self.initialURL = url
+        super.init(frame: .zero, configuration: WKWebViewConfiguration())
+        setupUI()
     }
 
-    public func makeUIView(context: Context) -> WKWebView {
-        return WKWebView()
+    required init?(coder: NSCoder) {
+        fatalError("init(coder:) has not been implemented")
     }
 
-    public func updateUIView(_ uiView: WKWebView, context: Context) {
-        guard let url else { return }
-        let request = URLRequest(url: url)
-        uiView.load(request)
+    private func setupUI() {
+        guard let initialURL else { return }
+        load(URLRequest(url: initialURL))
     }
 }

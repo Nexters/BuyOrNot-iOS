@@ -2,121 +2,141 @@
 //  BNSnackBar.swift
 //  DesignSystem
 //
-//  Created by 문종식 on 2/1/26.
+//  Created by 문종식 on 2026/09/28.
 //
 
-import SwiftUI
+import Core
+import Kingfisher
+import Then
+import SnapKit
+import UIKit
 
-public struct BNSnackBar: View {
-    private let item: BNSnackBarItem
-    private let iconSize: CGFloat = 16
-    private let width: CGFloat = 351
-    private var backgroundColor: Color {
-        ColorPalette.gray900
+public protocol BNSnackBarDelegate: AnyObject {
+    func snackBar(_ snackBar: BNSnackBar, didTapAction id: Int)
+}
+
+public final class BNSnackBar: UIView {
+    public struct Configuration {
+        public weak var delegate: BNSnackBarDelegate?
+        public init(delegate: BNSnackBarDelegate?) {
+            self.delegate = delegate
+        }
     }
-    
-    @Binding var state: BNSnackBarState
-    
+    private weak var delegate: BNSnackBarDelegate?
+    private var actionID: Int?
+    private let actionButton = UIButton(type: .custom)
+    private let thumbnail = UIImageView().then {
+        $0.contentMode = .scaleAspectFill
+        $0.clipsToBounds = true
+        $0.layer.cornerRadius = 4
+        $0.snp.makeConstraints {
+            $0.size.equalTo(31)
+        }
+    }
+
+    public func setConfiguration(_ configuration: Configuration) {
+        delegate = configuration.delegate
+    }
+
+    private let iconSize: CGFloat = 16
+    private let contentStack = UIStackView()
+    private let textLabel = BNText("")
+
     public init(
         item: BNSnackBarItem,
-        state: Binding<BNSnackBarState>
+        state: BNSnackBarState = .inactive
     ) {
-        self.item = item
-        self._state = state
+        super.init(frame: .zero)
+        setupUI()
+        update(item: item, state: state, animated: false)
     }
-    
-    public var body: some View {
-        HStack(spacing: 6) {
-            if let iconConfig = item.iconConfig {
-                BNImage(iconConfig.icon)
-                    .style(
-                        color: iconConfig.color,
-                        size: iconSize
-                    )
-            }
-            BNText(item.text)
-                .style(
-                    style: .b5m,
-                    color: ColorPalette.gray50
-                )
-            Spacer()
+
+    @available(*, unavailable)
+    required init?(coder: NSCoder) {
+        fatalError("init(coder:) has not been implemented")
+    }
+
+    public func update(item: BNSnackBarItem, state: BNSnackBarState, animated: Bool = true) {
+        contentStack.arrangedSubviews.forEach {
+            $0.removeFromSuperview()
         }
-        .padding(.vertical, 12)
-        .padding(.horizontal, 14)
-        .frame(width: width)
-        .background {
-            RoundedRectangle(
-                cornerRadius: 10
+        actionID = item.actionID
+        if let imageURL = item.imageURL {
+            thumbnail.kf.setImage(with: URL(string: imageURL))
+            contentStack.addArrangedSubview(thumbnail)
+            contentStack.setCustomSpacing(10, after: thumbnail)
+        }
+        contentStack.snp.updateConstraints {
+            $0.leading.trailing.equalToSuperview().inset(item.imageURL == nil ? 14 : 12)
+            $0.top.bottom.equalToSuperview().inset(item.imageURL == nil ? 12 : 10)
+        }
+        if let iconConfig = item.iconConfig {
+            contentStack.addArrangedSubview(
+                BNImageView(
+                    iconConfig.icon,
+                    tintColor: iconConfig.color,
+                    size: BNImageSize(iconSize)
+                )
             )
-            .fill(backgroundColor)
         }
-        .frame(maxWidth: .infinity, alignment: .center)
-        .offset(y: state.offsetY)
-        .opacity(state.opacity)
-        .animation(
-            .linear(duration: 0.3),
-            value: state
-        )
+        textLabel.text = item.text
+        textLabel.apply(style: .b5m, color: ColorPalette.gray50)
+        contentStack.addArrangedSubview(textLabel)
+        if let title = item.actionTitle, item.actionID != nil {
+            let spacer = UIView()
+            contentStack.addArrangedSubview(spacer)
+            contentStack.addArrangedSubview(actionButton)
+            contentStack.setCustomSpacing(10, after: spacer)
+            actionButton.setAttributedTitle(
+                NSAttributedString(
+                    string: title,
+                    attributes: [.font: BNFont.uiFont(.b5m), .foregroundColor: ColorPalette.gray50, .underlineStyle: NSUnderlineStyle.single.rawValue]),
+                for: .normal)
+        }
+        let animations = {
+            self.alpha = state.opacity
+            self.transform = CGAffineTransform(translationX: 0, y: state.offsetY)
+        }
+        animated ? UIView.animate(withDuration: 0.3, animations: animations) : animations()
     }
-}
 
+    public func bind(to manager: BNSnackBarManager) {
+        manager.onChange = { [weak self] item, state in
+            self?.update(item: item, state: state)
+        }
+        update(item: manager.currentItem, state: manager.barState, animated: false)
+    }
 
-private struct BNSnackBarPreview: View {
-    @State private var manager = BNSnackBarManager()
-    @State private var count = 0
-    
-    var body: some View {
-        ZStack {
-            VStack(spacing: 15) {
-                Button {
-                    let item = BNSnackBarItem(
-                        text: "스낵바입니다. 안내 메세지를 작성해주세요. \(count)",
-                        icon: .completed,
-                        color: ColorPalette.green200,
-                    )
-                    count += 1
-                    manager.addItem(item)
-                } label: {
-                    Text("SnackBarItem 추가")
-                }
-                
-                Button {
-                    let item = BNSnackBarItem(
-                        text: "신고가 완료되었습니다.",
-                        icon: .completed,
-                        color: ColorPalette.red100,
-                    )
-                    count += 1
-                    manager.addItem(item)
-                } label: {
-                    Text("게시글 신고")
-                }
-                
-                Button {
-                    let item = BNSnackBarItem(
-                        text: "삭제가 완료되었습니다.",
-                        icon: .completed,
-                        color: ColorPalette.green100,
-                    )
-                    count += 1
-                    manager.addItem(item)
-                } label: {
-                    Text("게시글 삭제")
-                }
-                Text("Count: \(count)")
-            }
-            
-            VStack {
-                Spacer()
-                BNSnackBar(
-                    item: manager.currentItem,
-                    state: $manager.barState
-                )
-            }
+    public override func didMoveToSuperview() {
+        super.didMoveToSuperview()
+        guard let superview else { return }
+        snp.makeConstraints {
+            $0.width.equalTo(superview).offset(-40).priority(999)
+            $0.width.lessThanOrEqualTo(800)
         }
     }
-}
 
-#Preview {
-    BNSnackBarPreview()
+    private func setupUI() {
+        backgroundColor = ColorPalette.gray900
+        layer.cornerRadius = 10
+        alpha = 0
+        layer.shadowColor = ColorPalette.gray1000.cgColor
+        layer.shadowOpacity = 0.12
+        layer.shadowRadius = 2
+        layer.shadowOffset = CGSize(width: 0, height: 2)
+
+        actionButton.addAction { [weak self] _ in
+            guard let self, let actionID else { return }
+            delegate?.snackBar(self, didTapAction: actionID)
+        }
+        contentStack.axis = .horizontal
+        contentStack.spacing = 6
+        contentStack.alignment = .center
+
+        addSubview(contentStack)
+        contentStack.snp.makeConstraints {
+            $0.leading.trailing.equalToSuperview().inset(14)
+            $0.top.bottom.equalToSuperview().inset(12)
+        }
+    }
 }

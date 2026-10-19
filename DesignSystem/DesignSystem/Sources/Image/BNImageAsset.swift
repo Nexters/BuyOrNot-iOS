@@ -48,4 +48,10 @@ public enum BNImageAsset: String {
     case combined_shape = "combined_shape"
     case link = "link"
     case list = "list"
+    case comment
+    case comment_empty
+    case thinking_face
+    case thumbs
+    case arrow_up
+    case arrow_down
 }
