@@ -36,6 +36,9 @@ public enum ColorPalette {
     public static let blue100 = color(named: "blue100")
     
     public static let orange50 = color(named: "orange50")
+    /// PC Web 댓글 공감 선택 색상.
+    public static let commentLikeSelected = fromHex("#FF4B09")
+
     public static let orange100 = color(named: "orange100")
 
     public static func fromHex(_ hex: String) -> UIColor {

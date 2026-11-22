@@ -42,9 +42,10 @@ public final class ImageEditorViewController: VoteScreenViewController, ReactorV
         reactor.state.receive(on: DispatchQueue.main).sink { [weak self] state in
             guard let self else { return }
             canvas.update(state)
-            editTools.isHidden = state.isCropping
-            cropTools.isHidden = !state.isCropping
-            toolbar.snp.remakeConstraints { $0.leading.trailing.equalToSuperview(); $0.bottom.equalTo(self.view.safeAreaLayoutGuide).inset(6); $0.height.equalTo(state.isCropping ? 94.25 : 70.75) }
+            let showsCropTools = state.isCropping && state.lockedCropMode == nil
+            editTools.isHidden = showsCropTools
+            cropTools.isHidden = !showsCropTools
+            toolbar.snp.remakeConstraints { $0.leading.trailing.equalToSuperview(); $0.bottom.equalTo(self.view.safeAreaLayoutGuide).inset(6); $0.height.equalTo(showsCropTools ? 94.25 : 70.75) }
             cropLabels.forEach { mode, label in label.textColor = state.selectedCropMode == mode ? ColorPalette.gray0 : ColorPalette.gray700 }
             cropIcons.forEach { mode, icon in icon.tintColor = state.selectedCropMode == mode ? ColorPalette.gray0 : ColorPalette.gray700 }
             if let result = state.result, !didDeliverResult { didDeliverResult = true; onDone(result) }
@@ -61,7 +62,8 @@ public final class ImageEditorViewController: VoteScreenViewController, ReactorV
         navigationBar.addSubview(done)
         close.snp.makeConstraints { $0.leading.equalToSuperview().offset(10); $0.centerY.equalToSuperview().offset(-5) }
         done.snp.makeConstraints { $0.trailing.equalToSuperview().inset(20); $0.centerY.equalToSuperview() }
-        for (icon, title, action) in [(BNImageAsset.crop, "자르기", ImageEditorAction.enterCrop), (.rotate_left, "회전", .rotateLeft)] {
+        for (icon, title, action) in [(BNImageAsset.crop, "자르기", ImageEditorAction.enterCrop), (.rotateLeft, "회전", .rotateLeft)] {
+            if reactor.currentState.lockedCropMode != nil && icon == .crop { continue }
             let control = UIControl()
             let row = VoteUI.stack([BNImageView(icon, tintColor: ColorPalette.gray0, size: BNImageSize(18)), BNText(title, style: .s3sb, color: ColorPalette.gray0)], axis: .horizontal, spacing: 8)
             row.isUserInteractionEnabled = false

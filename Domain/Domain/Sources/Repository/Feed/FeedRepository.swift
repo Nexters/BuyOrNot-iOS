@@ -6,6 +6,8 @@
 //
 
 public protocol FeedRepository {
+    func createAiDraft(s3ObjectKeys: [String]) async throws -> FeedAiDraft
+    func getHotVoteFeeds(cursor: String?, size: Int, category: String?) async throws -> HotVotePage
     func getVoteFeeds(cursor: Int?, size: Int, feedStatus: String?, category: String?) async throws -> VotePage
     func getMyVoteFeeds(cursor: Int?, size: Int, feedStatus: String?, category: String?) async throws -> VotePage
     func postVoteFeed(info: VoteCreateInfo) async throws -> Int

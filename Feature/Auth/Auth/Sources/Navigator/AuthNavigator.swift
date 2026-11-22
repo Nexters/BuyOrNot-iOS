@@ -6,6 +6,7 @@
 //
 
 public protocol AuthNavigator {
+    func navigateToProfileEdit()
     func navigateToTerms()
     func navigateToAccountSetting()
     func navigateToDeleteAccount()

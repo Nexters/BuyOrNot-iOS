@@ -27,6 +27,12 @@ public final class CreateVoteReactor: BaseReactor<CreateVoteAction, CreateVoteMu
     private var externalNavigationPending = false
     private var didCompleteVoteCreate = false
 
+    private var aiTask: Task<Void, Never>?
+    private var aiRequestID: UUID?
+    private var aiStartedAt: TimeInterval = 0
+    private var writingMode: VoteWritingMode?
+    private var aiFilledValues: [VoteWritingField: String] = [:]
+    private var uploadedImages: [UUID: UploadedImage] = [:]
     private let titleLimitCount = 40
     private var didCheckPending = false
 
@@ -55,25 +61,73 @@ public final class CreateVoteReactor: BaseReactor<CreateVoteAction, CreateVoteMu
         analytics.track(name: "vote_create_started", properties: ["entry_source": "home", "is_logged_in": userRepository.getCachedUser() != nil])
     }
 
+    deinit { aiTask?.cancel() }
+
     public override func mutate(action: CreateVoteAction) -> AnyPublisher<CreateVoteMutation, Never> {
         let mutation: CreateVoteMutation
         switch action {
         case .viewDidLoad:
-            guard !didCheckPending else {
+            didCheckPending = true
+            return Empty().eraseToAnyPublisher()
+        case .prepareAlbum(let imageCount, let useAi):
+            guard currentState.step == .album, currentState.aiWritingPhase == nil else { return Empty().eraseToAnyPublisher() }
+            analytics.track(name: "vote_create_photos_confirmed", properties: ["image_count": imageCount, "use_ai": useAi])
+            aiStartedAt = ProcessInfo.processInfo.systemUptime
+            mutation = .prepareAlbum(imageCount: imageCount, useAi: useAi)
+        case .albumPreparationFailed:
+            if currentState.aiWritingPhase != nil {
+                trackAiDraft(result: .failed, imageCount: currentState.aiImageCount)
+            }
+            mutation = .cancelAiWriting
+        case .confirmAlbum(let photos, let useAi):
+            guard currentState.step == .album, aiTask == nil, !photos.isEmpty else {
                 return Empty().eraseToAnyPublisher()
             }
-            didCheckPending = true
-            if let info = pendingRepository.getPendingVoteCreateInfo(),
-                info.category != nil || !info.linkURL.isEmpty || !info.price.isEmpty || !info.title.isEmpty || !info.content.isEmpty
-            {
-                pendingInfo = info
-                mutation = .present(.restore)
+            let selected = Array(photos.prefix(currentState.maximumPhotoCount))
+            if useAi {
+                startAiDraft(photos: selected)
             } else {
-                mutation = .focusPrice
+                writingMode = .manual
             }
+            mutation = .confirmAlbum(selected, useAi: useAi)
+        case .leaveAlbum(let selectedCount):
+            guard currentState.aiWritingPhase == nil else { return Empty().eraseToAnyPublisher() }
+            if selectedCount > 0 {
+                analytics.track(name: "vote_create_abandoned", properties: ["filled_fields": [VoteWritingField.images.rawValue], "step": "album"])
+            }
+            clearPending()
+            mutation = .dismiss
+        case .cancelAiWriting:
+            guard currentState.aiWritingPhase != nil else { return Empty().eraseToAnyPublisher() }
+            aiTask?.cancel()
+            aiTask = nil
+            aiRequestID = nil
+            trackAiDraft(result: .cancelled, imageCount: currentState.aiImageCount)
+            writingMode = nil
+            aiFilledValues = [:]
+            mutation = .cancelAiWriting
+        case .aiDraftPhase(let requestID):
+            guard aiRequestID == requestID else { return Empty().eraseToAnyPublisher() }
+            mutation = .aiDraftPhase
+        case .aiDraftFinished(let requestID, let draft):
+            guard aiRequestID == requestID else { return Empty().eraseToAnyPublisher() }
+            aiRequestID = nil
+            aiTask = nil
+            let usable = draft.flatMap { $0.title != nil || $0.content != nil ? $0 : nil }
+            writingMode = usable == nil ? .aiFailed : .ai
+            aiFilledValues = usable.map { draftValues($0) } ?? [:]
+            trackAiDraft(result: draft == nil ? .failed : usable == nil ? .empty : .success, imageCount: currentState.photos.count)
+            return [
+                .finishAiDraft(usable),
+                .snackBar(BNSnackBarItem(
+                    text: usable == nil ? "AI 글 작성을 실패했어요. 내용을 입력해 주세요." : "AI로 글 작성을 완료했어요!",
+                    icon: usable == nil ? nil : .completed,
+                    color: usable == nil ? nil : ColorPalette.gray0
+                ))
+            ].publisher.eraseToAnyPublisher()
         case .changeTitle(let title):
             lastTouchedField = "title"
-            mutation = .changeTitle(String(title.prefix(40)))
+            mutation = .changeTitle(String(title.prefix(titleLimitCount)))
         case .changeContents(let text):
             lastTouchedField = "content"
             mutation = .changeContents(String(text.prefix(currentState.contentsLimitCount)))
@@ -84,7 +138,7 @@ public final class CreateVoteReactor: BaseReactor<CreateVoteAction, CreateVoteMu
             guard text.isInt, let value = text.toInt else {
                 return Just(.changePrice("")).eraseToAnyPublisher()
             }
-            guard value <= 100_000_000 else {
+            guard value <= Int32.max else {
                 return Just(.changePrice(currentState.price)).eraseToAnyPublisher()
             }
             lastTouchedField = "price"
@@ -151,6 +205,12 @@ public final class CreateVoteReactor: BaseReactor<CreateVoteAction, CreateVoteMu
             if case .externalNavigationRequested = action {
                 externalNavigationPending = true
             }
+            if currentState.aiWritingPhase != nil {
+                return mutate(action: .cancelAiWriting)
+            }
+            if currentState.step == .album {
+                return mutate(action: .leaveAlbum(selectedCount: currentState.photos.count))
+            }
             if currentState.isWritingInProgress {
                 mutation = .present(.cancel)
             } else {
@@ -173,13 +233,14 @@ public final class CreateVoteReactor: BaseReactor<CreateVoteAction, CreateVoteMu
             }
             return [.restore(pendingInfo), .focusPrice].publisher.eraseToAnyPublisher()
         case .postVote:
+            guard !currentState.isPosting, currentState.createButtonState == .enabled else { return Empty().eraseToAnyPublisher() }
             guard LinkValidator.isValid(currentState.linkURL) else {
                 return [.snackBar(BNSnackBarItem(text: "링크 주소를 다시 확인해 주세요.")), .disablePost].publisher.eraseToAnyPublisher()
             }
             let snapshot = currentState
             return VoteEffect.run { [weak self] in
                 await self?.post(snapshot) ?? []
-            }
+            }.prepend(.posting(true)).eraseToAnyPublisher()
         case .keyboardVisible(let visible): mutation = .keyboardVisible(visible)
         }
         return Just(mutation).eraseToAnyPublisher()
@@ -189,6 +250,32 @@ public final class CreateVoteReactor: BaseReactor<CreateVoteAction, CreateVoteMu
         var state = state
         var validate = true
         switch mutation {
+        case .prepareAlbum(let imageCount, let useAi):
+            state.aiImageCount = imageCount
+            state.aiWritingPhase = useAi ? .uploading : nil
+        case .confirmAlbum(let photos, let useAi):
+            state.photos = photos
+            state.aiWritingPhase = useAi ? .uploading : nil
+            state.step = useAi ? .album : .form
+        case .aiDraftPhase:
+            state.aiWritingPhase = .drafting
+            validate = false
+        case .cancelAiWriting:
+            state.aiWritingPhase = nil
+            state.photos = []
+        case .finishAiDraft(let draft):
+            if let draft {
+                state.title = draft.title.map { String($0.prefix(titleLimitCount)) } ?? state.title
+                state.contents = draft.content.map { String($0.prefix(state.contentsLimitCount)) } ?? state.contents
+                state.category = draft.category ?? state.category
+                if let price = draft.price, price > 0, price <= Int32.max {
+                    state.price = Int(price).toCurrency
+                }
+            }
+            state.aiWritingPhase = nil
+            state.step = .form
+        case .posting(let posting):
+            state.isPosting = posting
         case .changeTitle(let text): state.title = text
         case .changeContents(let text):
             state.contents = text
@@ -242,7 +329,7 @@ public final class CreateVoteReactor: BaseReactor<CreateVoteAction, CreateVoteMu
         if validate {
             let valid =
                 !state.photos.isEmpty && state.category != nil && !state.price.isEmpty && !state.title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
-            state.createButtonState = valid ? .enabled : .disabled
+            state.createButtonState = valid && !state.isPosting ? .enabled : .disabled
         }
         return state
     }
@@ -284,10 +371,73 @@ private extension CreateVoteReactor {
     }
 
     struct UploadedImage {
-        let index: Int
         let imageInfo: ImageInfo
         let width: Int
         let height: Int
+    }
+
+    @MainActor
+    func uploadOnce(_ photo: CreateVotePhoto) async throws -> UploadedImage {
+        if let cached = uploadedImages[photo.id] { return cached }
+        try Task.checkCancellation()
+        let isPNG = photo.data.starts(with: [0x89, 0x50, 0x4E, 0x47])
+        let image = UIImage(data: photo.data)
+        let info = try await uploadsRepository.postUploadImage(
+            data: photo.data,
+            fileName: "feed_\(UUID().uuidString).\(isPNG ? "png" : "jpg")",
+            contentType: isPNG ? "image/png" : "image/jpeg"
+        )
+        let uploaded = UploadedImage(imageInfo: info, width: image?.cgImage?.width ?? 0, height: image?.cgImage?.height ?? 0)
+        uploadedImages[photo.id] = uploaded
+        try Task.checkCancellation()
+        return uploaded
+    }
+
+    func startAiDraft(photos: [CreateVotePhoto]) {
+        let requestID = UUID()
+        aiRequestID = requestID
+        aiTask = Task { @MainActor [weak self] in
+            guard let self else { return }
+            do {
+                var keys: [String] = []
+                for photo in photos {
+                    keys.append(try await uploadOnce(photo).imageInfo.s3ObjectKey)
+                }
+                try Task.checkCancellation()
+                send(.aiDraftPhase(requestID))
+                let draft = try await feedRepository.createAiDraft(s3ObjectKeys: keys)
+                try Task.checkCancellation()
+                send(.aiDraftFinished(requestID, draft))
+            } catch {
+                guard !Task.isCancelled else { return }
+                send(.aiDraftFinished(requestID, nil))
+            }
+        }
+    }
+
+    func draftValues(_ draft: FeedAiDraft) -> [VoteWritingField: String] {
+        var values: [VoteWritingField: String] = [:]
+        if let title = draft.title { values[.title] = String(title.prefix(titleLimitCount)) }
+        if let content = draft.content { values[.content] = String(content.prefix(currentState.contentsLimitCount)) }
+        if let category = draft.category { values[.category] = category.rawValue }
+        if let price = draft.price, price > 0, price <= Int32.max { values[.price] = String(price) }
+        return values
+    }
+
+    func fieldValues(_ state: CreateVoteState) -> [VoteWritingField: String] {
+        [.title: state.title, .content: state.contents, .category: state.category?.rawValue ?? "", .price: state.price.toInt.map(String.init) ?? ""]
+    }
+
+    func trackAiDraft(result: VoteAiDraftResult, imageCount: Int) {
+        var properties: AnalyticsProperties = [
+            "result": result.rawValue,
+            "image_count": imageCount,
+            "duration_ms": Int((ProcessInfo.processInfo.systemUptime - aiStartedAt) * 1000)
+        ]
+        if result == .success {
+            properties["filled_fields"] = VoteWritingField.aiFields.filter { aiFilledValues[$0] != nil }.map(\.rawValue)
+        }
+        analytics.track(name: "ai_draft_completed", properties: properties)
     }
 
     func photoError() -> AnyPublisher<CreateVoteMutation, Never> {
@@ -303,36 +453,19 @@ private extension CreateVoteReactor {
     @MainActor
     func post(_ state: CreateVoteState) async -> [CreateVoteMutation] {
         guard !state.photos.isEmpty, let category = state.category, let price = state.price.toInt else {
-            return []
+            return [.posting(false)]
         }
         guard
             state.photos.allSatisfy({
                 !$0.data.isEmpty
             })
         else {
-            return [.snackBar(BNSnackBarItem(text: "사진 데이터를 불러오지 못했어요. 다시 시도해 주세요."))]
+            return [.posting(false), .snackBar(BNSnackBarItem(text: "사진 데이터를 불러오지 못했어요. 다시 시도해 주세요."))]
         }
         do {
-            let uploads = try await withThrowingTaskGroup(of: UploadedImage.self) { group in
-                for (index, photo) in state.photos.enumerated() {
-                    group.addTask { [uploadsRepository] in
-                        let isPNG = photo.data.starts(with: [0x89, 0x50, 0x4E, 0x47])
-                        let contentType = isPNG ? "image/png" : "image/jpeg"
-                        let filename = "feed_\(UUID().uuidString).\(isPNG ? "png" : "jpg")"
-                        let image = UIImage(data: photo.data)
-                        let width = image?.cgImage?.width ?? Int(image?.size.width ?? 0)
-                        let height = image?.cgImage?.height ?? Int(image?.size.height ?? 0)
-                        let info = try await uploadsRepository.postUploadImage(data: photo.data, fileName: filename, contentType: contentType)
-                        return UploadedImage(index: index, imageInfo: info, width: width, height: height)
-                    }
-                }
-                var result: [UploadedImage] = []
-                for try await upload in group {
-                    result.append(upload)
-                }
-                return result.sorted {
-                    $0.index < $1.index
-                }
+            var uploads: [UploadedImage] = []
+            for photo in state.photos {
+                uploads.append(try await uploadOnce(photo))
             }
             let info = VoteCreateInfo(
                 category: category, price: price, link: state.linkURL, title: state.title, content: state.contents,
@@ -341,12 +474,19 @@ private extension CreateVoteReactor {
                 })
             let id = try await feedRepository.postVoteFeed(info: info)
             didCompleteVoteCreate = true
-            analytics.track(name: "vote_create_completed", properties: ["item_id": id, "vote_title": state.title, "option_count": state.photos.count])
+            var properties: AnalyticsProperties = ["item_id": id, "vote_title": state.title, "option_count": state.photos.count, "writing_mode": (writingMode ?? .manual).rawValue]
+            if writingMode == .ai {
+                let values = fieldValues(state)
+                properties["ai_edited_fields"] = VoteWritingField.aiFields.filter { field in
+                    aiFilledValues[field].map { $0 != values[field] } ?? false
+                }.map(\.rawValue)
+            }
+            analytics.track(name: "vote_create_completed", properties: properties)
             clearPending()
             delegate?.didCreateVote(feedID: id)
-            return [.dismiss]
+            return [.posting(false), .dismiss]
         } catch {
-            return []
+            return [.posting(false), .snackBar(BNSnackBarItem(text: "업로드에 실패했습니다."))]
         }
     }
 
@@ -373,7 +513,8 @@ private extension CreateVoteReactor {
             fields.append("content")
         }
         guard !fields.isEmpty else { return }
-        var properties: AnalyticsProperties = ["filled_fields": fields]
+        var properties: AnalyticsProperties = ["filled_fields": fields, "step": "form"]
+        if let writingMode { properties["writing_mode"] = writingMode.rawValue }
         if let lastTouchedField {
             properties["last_step"] = lastTouchedField
         }

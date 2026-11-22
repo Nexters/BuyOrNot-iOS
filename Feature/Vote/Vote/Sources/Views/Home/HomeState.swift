@@ -9,6 +9,7 @@ import Domain
 
 public enum HomeTab: String, CaseIterable {
     case voteFeed = "투표 피드"
+    case hot = "핫플 투표🔥"
     case myVotes = "내 투표"
 }
 
@@ -41,6 +42,6 @@ public struct HomeState {
     public var isLoadingMore = false
     public var notificationCount = 0
     public var showsChrome = true
-    public var showBanner = true
+    public var showBanner = false
     public var snackBarEvent = VoteSnackBarEvent()
 }

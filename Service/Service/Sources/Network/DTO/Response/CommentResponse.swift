@@ -31,4 +31,13 @@ struct CommentResponse: Decodable {
     let isAuthor: Bool
     let voteChoice: Choice?
     let createdAt: String
+    let replies: [CommentResponse]?
+    let replyCount: Int?
+    let likeCount: Int?
+    let isLiked: Bool?
+}
+
+struct CommentLikeResponse: Decodable {
+    let likeCount: Int
+    let isLiked: Bool
 }

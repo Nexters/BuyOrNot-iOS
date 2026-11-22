@@ -32,7 +32,7 @@ public struct FeedCommentContext: Equatable {
         isOwner || hasVoted || isClosed
     }
     public var canWrite: Bool {
-        !isGuest && !isClosed && (isOwner || hasVoted)
+        !isGuest && canView
     }
 }
 
@@ -40,6 +40,8 @@ public struct FeedCommentState {
     public static let maximumInputLength = 300
     public var context: FeedCommentContext?
     public var comments: [Comment] = []
+    public var rootComment: Comment?
+    public var updatingLikeIDs: Set<Int> = []
     public var sort: CommentSort = .registered
     public var isLoading = false
     public var isLoadingNext = false
@@ -62,5 +64,11 @@ public struct FeedCommentState {
     public var canSubmit: Bool {
         let trimmed = input.trimmingCharacters(in: .whitespacesAndNewlines)
         return canWrite && !trimmed.isEmpty && trimmed.utf16.count <= Self.maximumInputLength && !isSubmitting && !isSubmitBlocked
+    }
+}
+
+public extension FeedCommentState {
+    func comment(id: Int) -> Comment? {
+        comments.first { $0.id == id } ?? comments.lazy.flatMap(\.replies).first { $0.id == id }
     }
 }

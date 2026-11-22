@@ -32,6 +32,7 @@ public struct VoteFeedData: Equatable {
     public let isSubmittingVote: Bool
     public let commentCount: Int
     public let latestComment: CommentPreview?
+    public let voteClosedAt: Date?
 
     public init(
         id: String,
@@ -55,7 +56,8 @@ public struct VoteFeedData: Equatable {
         hasVoted: Bool = false,
         isSubmittingVote: Bool = false,
         commentCount: Int = 0,
-        latestComment: CommentPreview? = nil
+        latestComment: CommentPreview? = nil,
+        voteClosedAt: Date? = nil
     ) {
         self.id = id
         self.userId = userId
@@ -79,12 +81,15 @@ public struct VoteFeedData: Equatable {
         self.isSubmittingVote = isSubmittingVote
         self.commentCount = commentCount
         self.latestComment = latestComment
+        self.voteClosedAt = voteClosedAt
     }
 }
 
 public extension VoteFeedData {
+    var isExpired: Bool { voteClosedAt.map { $0 <= Date() } ?? false }
+
     var canVote: Bool {
-        !isVotingLocked && !isPeriodDone && !hasVoted && selectedVoteId == nil && !isSubmittingVote
+        !isExpired && !isVotingLocked && !isPeriodDone && !hasVoted && selectedVoteId == nil && !isSubmittingVote
     }
 
     func withComments(count: Int, preview: CommentPreview?) -> Self {
@@ -120,6 +125,14 @@ public extension VoteFeedData {
             productImageURLs: productImageURLs, firstImageSize: firstImageSize, price: price, link: link,
             voteOptions: voteOptions, selectedVoteId: selectedVoteId, isPeriodDone: isPeriodDone,
             isMine: isMine, isVotingLocked: isVotingLocked, canShowMenu: canShowMenu,
-            hasVoted: hasVoted, isSubmittingVote: isSubmittingVote, commentCount: count, latestComment: preview)
+            hasVoted: hasVoted, isSubmittingVote: isSubmittingVote, commentCount: count, latestComment: preview, voteClosedAt: voteClosedAt)
+    }
+}
+
+extension VoteFeedData {
+    func hasSameContent(as other: VoteFeedData) -> Bool {
+        userName == other.userName && userProfileImageURL == other.userProfileImageURL && category == other.category &&
+        timeAgo == other.timeAgo && title == other.title && content == other.content && productImageURLs == other.productImageURLs &&
+        firstImageSize == other.firstImageSize && price == other.price && link == other.link && canShowMenu == other.canShowMenu
     }
 }

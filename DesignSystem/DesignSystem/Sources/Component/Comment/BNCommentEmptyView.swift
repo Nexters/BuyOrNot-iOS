@@ -16,7 +16,7 @@ public protocol BNCommentEmptyViewDelegate: AnyObject {
 
 public final class BNCommentEmptyView: UIView {
     public enum Mode {
-        case locked, empty(canWrite: Bool), closed
+        case locked, empty(canWrite: Bool)
     }
     public struct Configuration {
         public let mode: Mode
@@ -40,7 +40,7 @@ public final class BNCommentEmptyView: UIView {
     }
     private let buy = BNCommentBubbleView()
     private let unsure = BNCommentBubbleView()
-    private let icon = BNImageView(.comment_empty, size: .init(width: 84, height: 68))
+    private let icon = BNImageView(.commentEmpty, size: .init(width: 84, height: 68))
     private let title = BNText("", style: .t3b).then {
         $0.textAlignment = .center
     }
@@ -117,9 +117,6 @@ public final class BNCommentEmptyView: UIView {
             button.attributedTitle = AttributedString(
                 NSAttributedString(string: "댓글 쓰기", attributes: [.font: BNFont.uiFont(.s5sb), .foregroundColor: ColorPalette.gray700]))
             writeButton.configuration = button
-        case .closed:
-            title.text = "마감된 투표에는 댓글을 남길 수 없어요."
-            title.apply(style: .b4m, color: ColorPalette.gray600)
         }
     }
 }

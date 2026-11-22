@@ -72,7 +72,7 @@ public final class NotificationViewController: VoteScreenViewController, Reactor
     private func makePermissionBanner() -> UIView {
         let row = VoteUI.stack(axis: .horizontal, spacing: 8)
         row.alignment = .center
-        row.addArrangedSubview(BNImageView(.notification_fill, tintColor: ColorPalette.gray600, size: BNImageSize(16)))
+        row.addArrangedSubview(BNImageView(.notificationFill, tintColor: ColorPalette.gray600, size: BNImageSize(16)))
         row.addArrangedSubview(BNText("투표 종료 및 결과 소식을 받아보세요", style: .b5m, color: ColorPalette.gray700))
         row.addArrangedSubview(UIView())
         row.addArrangedSubview(VoteUI.textButton("알림 켜기", style: .s5sb, color: ColorPalette.gray800) {
@@ -110,7 +110,7 @@ public final class NotificationViewController: VoteScreenViewController, Reactor
             footer.textAlignment = .center
             listStack.addArrangedSubview(VoteUI.inset(footer, UIEdgeInsets(top: 10, left: 0, bottom: 0, right: 0)))
         } else {
-            let empty = VoteUI.empty(image: .notification_empty_image, title: "새로운 알림이 없어요", message: "투표에 참여하고 소식을 받아보세요!")
+            let empty = VoteUI.empty(image: .notificationEmptyImage, title: "새로운 알림이 없어요", message: "투표에 참여하고 소식을 받아보세요!")
             listStack.addArrangedSubview(VoteUI.inset(empty, UIEdgeInsets(top: 120, left: 20, bottom: 0, right: 20)))
         }
     }

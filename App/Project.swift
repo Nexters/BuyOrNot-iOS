@@ -8,7 +8,7 @@
 import ProjectDescription
 import ProjectDescriptionHelpers
 
-let version = "0.2.3"
+let version = "0.3.0"
 let build = 1
 
 let project = Module.app.project(
@@ -74,6 +74,7 @@ private func getAppInfoPlistValues() -> [String: Plist.Value] {
     var values: [String: Plist.Value] = [
         "CFBundleShortVersionString": .string(version),
         "CFBundleVersion": .string(build.description),
+        "ITSAppUsesNonExemptEncryption": .boolean(false),
         "UISupportedInterfaceOrientations": [
             "UIInterfaceOrientationPortrait",
         ],

@@ -7,7 +7,7 @@
 
 import Foundation
 
-public struct Comment {
+public struct Comment: Equatable {
     public let id: Int
     public let authorType: CommentAuthorType
     public let nickname: String
@@ -19,6 +19,10 @@ public struct Comment {
     public let isAuthor: Bool
     public let voteChoice: VoteChoice?
     public let createdAt: DateComponents
+    public let replies: [Comment]
+    public let replyCount: Int
+    public let likeCount: Int
+    public let isLiked: Bool
 
     public init(
         id: Int,
@@ -29,7 +33,11 @@ public struct Comment {
         isMine: Bool,
         isAuthor: Bool,
         voteChoice: VoteChoice?,
-        createdAt: DateComponents
+        createdAt: DateComponents,
+        replies: [Comment] = [],
+        replyCount: Int? = nil,
+        likeCount: Int = 0,
+        isLiked: Bool = false
     ) {
         self.id = id
         self.authorType = authorType
@@ -40,5 +48,37 @@ public struct Comment {
         self.isAuthor = isAuthor
         self.voteChoice = voteChoice
         self.createdAt = createdAt
+        self.replies = replies
+        self.replyCount = replyCount ?? replies.count
+        self.likeCount = likeCount
+        self.isLiked = isLiked
+    }
+}
+
+public struct CommentLikeState {
+    public let likeCount: Int
+    public let isLiked: Bool
+    public init(likeCount: Int, isLiked: Bool) {
+        self.likeCount = likeCount
+        self.isLiked = isLiked
+    }
+}
+
+public extension Comment {
+    func updatingLike(_ state: CommentLikeState) -> Comment {
+        Comment(id: id, authorType: authorType, nickname: nickname, profileImage: profileImage,
+                content: content, isMine: isMine, isAuthor: isAuthor, voteChoice: voteChoice,
+                createdAt: createdAt, replies: replies, replyCount: replyCount,
+                likeCount: state.likeCount, isLiked: state.isLiked)
+    }
+}
+
+public extension Comment {
+    func removingReply(id: Int) -> Comment {
+        let remaining = replies.filter { $0.id != id }
+        return Comment(id: self.id, authorType: authorType, nickname: nickname, profileImage: profileImage,
+                       content: content, isMine: isMine, isAuthor: isAuthor, voteChoice: voteChoice,
+                       createdAt: createdAt, replies: remaining, replyCount: max(0, replyCount - (replies.count - remaining.count)),
+                       likeCount: likeCount, isLiked: isLiked)
     }
 }

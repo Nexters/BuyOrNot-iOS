@@ -113,6 +113,11 @@ final class AppNavigationController: BNNavigationController, UINavigationControl
 
     private func authScreen(_ destination: AuthDestination) -> UIViewController {
         switch destination {
+        case .profileEdit:
+            ProfileEditViewController(
+                viewModel: ProfileEditViewModel(userRepository: container.resolve(), uploadsRepository: container.resolve()),
+                photoEditor: AppProfilePhotoEditor(), onBack: onBack
+            )
         case .terms:
             PolicyViewController(reactor: container.resolve(), onBack: onBack)
         case .accountSetting:

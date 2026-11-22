@@ -19,13 +19,13 @@ public enum VoteCropMode: CaseIterable {
     var imageAsset: BNImageAsset {
         switch self {
         case .free:
-            return .crop_free
+            return .cropFree
         case .square:
-            return .crop_square
+            return .cropSquare
         case .portrait3x4:
-            return .crop_3_4
+            return .crop3To4
         case .landscape4x3:
-            return .crop_4_3
+            return .crop4To3
         }
     }
 

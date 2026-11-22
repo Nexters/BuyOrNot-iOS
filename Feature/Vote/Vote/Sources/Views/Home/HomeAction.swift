@@ -20,6 +20,7 @@ public enum HomeAction {
     case selectCategories(Set<FeedCategory>)
     case loadMore(String)
     case didCreateVote
+    case createNudgePresented
     case closeBanner
     case notificationCountChanged(Int)
     case didTapNotification

@@ -39,7 +39,9 @@ extension CommentResponse {
             isMine: isMine,
             isAuthor: isAuthor,
             voteChoice: choice,
-            createdAt: try creationDateComponents()
+            createdAt: try creationDateComponents(),
+            replies: try (replies ?? []).map { try $0.toDomain() },
+            replyCount: replyCount, likeCount: likeCount ?? 0, isLiked: isLiked ?? false
         )
     }
 

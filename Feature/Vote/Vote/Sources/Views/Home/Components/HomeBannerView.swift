@@ -22,7 +22,7 @@ final class HomeBannerView: UIView {
     private let closeButton = VoteUI.iconButton(.close, color: ColorPalette.gray500, size: 16).then {
         $0.snp.remakeConstraints { $0.size.equalTo(24) }
     }
-    private let imageView = BNImageView(.feed_banner, contentMode: .scaleAspectFit).then {
+    private let imageView = BNImageView(.feedBanner, contentMode: .scaleAspectFit).then {
         $0.layer.shadowColor = UIColor.black.cgColor
         $0.layer.shadowOpacity = 0.1
         $0.layer.shadowRadius = 4

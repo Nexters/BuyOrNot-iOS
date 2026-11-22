@@ -58,7 +58,7 @@ enum VoteComposerSheet {
         }
         let items: [ActionBottomSheetItem<CreateVotePhotoSource>] = [
             .init(item: .camera, icon: .camera, text: "카메라로 직접 찍기", action: selection),
-            .init(item: .album, icon: .photo_album, text: "앨범에서 사진 선택", action: selection)
+            .init(item: .album, icon: .photoAlbum, text: "앨범에서 사진 선택", action: selection)
         ]
         let content = ActionBottomSheetView(items: items)
         let controller = BNBottomSheetViewController(contentView: content, delegate: delegate)

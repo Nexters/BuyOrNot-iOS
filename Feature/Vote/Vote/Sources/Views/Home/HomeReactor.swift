@@ -21,7 +21,10 @@ public final class HomeReactor: BaseReactor<HomeAction, HomeMutation, HomeState>
     private let analytics: AnalyticsTracking
     private let navigator: VoteNavigator
     private let mapper: VoteFeedMapper
+    private static var hasShownCreateNudge = false
+    var canPresentCreateNudge: Bool { !Self.hasShownCreateNudge && currentState.selectedTab == .voteFeed && currentState.feedPhase == .success }
     private let pageSize = 10
+    private var hotCursor: String?
     private var cursor: Int?
     private var hasMorePages = true
     private var removedFeedIDs: Set<String>
@@ -85,7 +88,7 @@ public final class HomeReactor: BaseReactor<HomeAction, HomeMutation, HomeState>
         case .selectTab(let tab):
             guard tab != currentState.selectedTab else { return Empty().eraseToAnyPublisher() }
             cancelFeedRequests()
-            let effect = tab == .myVotes ? fetchMyFeeds() : fetchFeeds()
+            let effect = tab == .myVotes ? fetchMyFeeds() : fetchFeeds(hot: tab == .hot)
             return effect.prepend(.selectTab(tab)).eraseToAnyPublisher()
         case .selectFilter(let filter):
             guard filter != currentState.selectedFilter else { return Empty().eraseToAnyPublisher() }
@@ -117,6 +120,8 @@ public final class HomeReactor: BaseReactor<HomeAction, HomeMutation, HomeState>
                 .append(fetchMyFeeds())
                 .prepend(.setChromeVisible(true), .selectTab(.myVotes))
                 .eraseToAnyPublisher()
+        case .createNudgePresented:
+            Self.hasShownCreateNudge = true
         case .closeBanner:
             return Just(.hideBanner).eraseToAnyPublisher()
         case .notificationCountChanged(let count):
@@ -254,6 +259,7 @@ private extension HomeReactor {
         feedRequestCancellation.send(())
         myFeedRequestCancellation.send(())
         cursor = nil
+        hotCursor = nil
         hasMorePages = false
     }
 
@@ -263,21 +269,31 @@ private extension HomeReactor {
     }
 
     func fetchSelected(filter: HomeFilter? = nil, categories: Set<FeedCategory>? = nil) -> AnyPublisher<HomeMutation, Never> {
-        currentState.selectedTab == .voteFeed ? fetchFeeds(filter: filter, categories: categories) : fetchMyFeeds(filter: filter, categories: categories)
+        currentState.selectedTab != .myVotes ? fetchFeeds(filter: filter, categories: categories) : fetchMyFeeds(filter: filter, categories: categories)
     }
 
-    func fetchFeeds(filter: HomeFilter? = nil, categories: Set<FeedCategory>? = nil) -> AnyPublisher<HomeMutation, Never> {
+    func fetchFeeds(hot: Bool? = nil, filter: HomeFilter? = nil, categories: Set<FeedCategory>? = nil) -> AnyPublisher<HomeMutation, Never> {
         requestGeneration += 1
         let generation = requestGeneration
         feedRequestCancellation.send(())
         cursor = nil
+        hotCursor = nil
         hasMorePages = false
         let filter = filter ?? currentState.selectedFilter
         let categories = categories ?? currentState.selectedCategories
+        let isHot = hot ?? (currentState.selectedTab == .hot)
         let effect: AnyPublisher<HomeMutation, Never> = VoteEffect.run { [weak self] in
             guard let self, !Task.isCancelled, generation == requestGeneration else { return [] }
             do {
-                let page = try await feedRepository.getVoteFeeds(cursor: nil, size: pageSize, feedStatus: filter.status, category: categoryParameter(categories))
+                let page: VotePage
+                if isHot {
+                    let hotPage = try await feedRepository.getHotVoteFeeds(cursor: nil, size: pageSize, category: categoryParameter(categories))
+                    guard !Task.isCancelled, generation == requestGeneration else { return [] }
+                    hotCursor = hotPage.nextCursor
+                    page = VotePage(votes: hotPage.votes, nextCursor: nil, hasNext: hotPage.hasNext)
+                } else {
+                    page = try await feedRepository.getVoteFeeds(cursor: nil, size: pageSize, feedStatus: filter.status, category: categoryParameter(categories))
+                }
                 guard !Task.isCancelled, generation == requestGeneration else { return [] }
                 cursor = page.nextCursor
                 hasMorePages = page.hasNext
@@ -316,7 +332,15 @@ private extension HomeReactor {
         let state = currentState
         guard !Task.isCancelled, hasMorePages else { return [] }
         do {
-            let page = try await feedRepository.getVoteFeeds(cursor: cursor, size: pageSize, feedStatus: state.selectedFilter.status, category: categoryParameter(state.selectedCategories))
+            let page: VotePage
+            if state.selectedTab == .hot {
+                let hotPage = try await feedRepository.getHotVoteFeeds(cursor: hotCursor, size: pageSize, category: categoryParameter(state.selectedCategories))
+                guard !Task.isCancelled, generation == requestGeneration else { return [] }
+                hotCursor = hotPage.nextCursor
+                page = VotePage(votes: hotPage.votes, nextCursor: nil, hasNext: hotPage.hasNext)
+            } else {
+                page = try await feedRepository.getVoteFeeds(cursor: cursor, size: pageSize, feedStatus: state.selectedFilter.status, category: categoryParameter(state.selectedCategories))
+            }
             guard !Task.isCancelled, generation == requestGeneration else { return [] }
             cursor = page.nextCursor
             hasMorePages = page.hasNext
@@ -330,11 +354,11 @@ private extension HomeReactor {
         let generation = requestGeneration
         var result: [HomeMutation] = []
         while hasMorePages, !Task.isCancelled, generation == requestGeneration {
-            let previousCursor = cursor
+            let previousCursor = hotCursor ?? cursor.map(String.init)
             let page = await loadNextPage()
             result += page
             if case .appendFeeds(let feeds) = page.first, !feeds.isEmpty { break }
-            if cursor == previousCursor { break }
+            if (hotCursor ?? cursor.map(String.init)) == previousCursor { break }
         }
         return !Task.isCancelled && generation == requestGeneration ? result : []
     }

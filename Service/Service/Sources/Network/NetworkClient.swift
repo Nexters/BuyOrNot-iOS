@@ -177,7 +177,7 @@ final class NetworkClient: NetworkClientProtocol {
 
         var request = URLRequest(url: url)
         request.httpMethod = endpoint.method.rawValue
-        request.timeoutInterval = 30
+        request.timeoutInterval = endpoint.timeoutInterval
 
         APIConstants.defaultHeaders.forEach {
             request.setValue($0.value, forHTTPHeaderField: $0.key)

@@ -27,6 +27,7 @@ public final class BNNavigationBar: UIView {
         $0.tintColor = ColorPalette.gray950
         $0.imageView?.contentMode = .scaleAspectFit
     }
+    private var titleLeading: Constraint?
     private let titleLabel = BNText("").then {
         $0.apply(style: .t1b, color: ColorPalette.gray950)
         $0.numberOfLines = 1
@@ -56,7 +57,7 @@ public final class BNNavigationBar: UIView {
             $0.size.equalTo(40)
         }
         titleLabel.snp.makeConstraints {
-            $0.leading.equalTo(leadingButton.snp.trailing)
+            titleLeading = $0.leading.equalTo(leadingButton.snp.trailing).constraint
             $0.centerY.equalToSuperview()
             $0.trailing.lessThanOrEqualToSuperview().inset(16)
         }
@@ -74,15 +75,18 @@ public extension BNNavigationBar {
         public let delegate: BNNavigationBarDelegate?
         public let leadingItem: LeadingItem
         public let title: String?
+        public let titleSpacing: CGFloat
 
-        public init(leadingItem: LeadingItem = .back, title: String? = nil, delegate: BNNavigationBarDelegate? = nil) {
+        public init(leadingItem: LeadingItem = .back, title: String? = nil, titleSpacing: CGFloat = 0, delegate: BNNavigationBarDelegate? = nil) {
             self.leadingItem = leadingItem
             self.title = title
+            self.titleSpacing = titleSpacing
             self.delegate = delegate
         }
     }
     
     func setConfiguration(_ configuration: BNNavigationBar.Configuration) {
+        titleLeading?.update(offset: configuration.titleSpacing)
         delegate = configuration.delegate
         let leadingButtonImage = switch configuration.leadingItem {
         case .back: BNImage.image(.left)

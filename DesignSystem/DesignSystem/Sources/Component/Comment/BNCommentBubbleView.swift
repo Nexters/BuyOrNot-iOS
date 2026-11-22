@@ -56,7 +56,7 @@ public final class BNCommentBubbleView: UIView {
         fileprivate var imageAsset: BNImageAsset {
             switch self {
             case .buy: .thumbs
-            case .unsure: .thinking_face
+            case .unsure: .thinkingFace
             }
         }
     }

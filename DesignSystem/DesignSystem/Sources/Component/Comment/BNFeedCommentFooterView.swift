@@ -19,11 +19,13 @@ public final class BNFeedCommentFooterView: UIView {
         public let voteCount: Int
         public let commentCount: Int
         public let isClosed: Bool
+        public let remainingTime: String?
         public weak var delegate: BNFeedCommentFooterViewDelegate?
-        public init(voteCount: Int, commentCount: Int, isClosed: Bool, delegate: BNFeedCommentFooterViewDelegate?) {
+        public init(voteCount: Int, commentCount: Int, isClosed: Bool, remainingTime: String? = nil, delegate: BNFeedCommentFooterViewDelegate?) {
             self.voteCount = voteCount
             self.commentCount = commentCount
             self.isClosed = isClosed
+            self.remainingTime = remainingTime
             self.delegate = delegate
         }
     }
@@ -60,6 +62,7 @@ public final class BNFeedCommentFooterView: UIView {
     public func setConfiguration(_ configuration: Configuration) {
         delegate = configuration.delegate
         status.text = "\(Self.displayCount(configuration.voteCount))명이 투표했어요 ∙ \(configuration.isClosed ? "최종결과" : "진행중")"
+        if let remainingTime = configuration.remainingTime { status.text = remainingTime }
         status.apply(style: .b5m, color: ColorPalette.gray600)
         var style = UIButton.Configuration.plain()
         style.contentInsets = .zero

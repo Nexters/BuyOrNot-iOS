@@ -29,12 +29,17 @@ public enum CreateVoteAlertAction {
 }
 
 public struct CreateVotePhoto {
+    public let id = UUID()
     public let data: Data
     public let sourceData: Data
     public let transform: VoteImageTransform
 }
 
 public struct CreateVoteState {
+    public var step: CreateVoteStep = .album
+    public var aiImageCount = 0
+    public var aiWritingPhase: VoteAiWritingPhase?
+    public var isPosting = false
     public var title = ""
     public var contents = ""
     public var linkURL = ""
@@ -57,3 +62,6 @@ public struct CreateVoteState {
         !photos.isEmpty || category != nil || !linkURL.isEmpty || !price.isEmpty || !title.isEmpty || !contents.isEmpty
     }
 }
+
+public enum CreateVoteStep { case album, form }
+public enum VoteAiWritingPhase { case uploading, drafting }

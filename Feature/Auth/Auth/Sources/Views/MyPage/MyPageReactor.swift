@@ -26,6 +26,13 @@ public final class MyPageReactor: BaseReactor<MyPageAction, MyPageMutation, MyPa
 
     public override func mutate(action: MyPageAction) -> AnyPublisher<MyPageMutation, Never> {
         switch action {
+        case .didTapProfile:
+            navigator.navigateToProfileEdit()
+            return Empty().eraseToAnyPublisher()
+        case .profileUpdated(let user):
+            return [MyPageMutation.setUser(user), .presentSnackBar(BNSnackBarItem(text: "프로필을 수정했어요."))].publisher.eraseToAnyPublisher()
+        case .profileEditLoadFailed:
+            return Just(.presentSnackBar(BNSnackBarItem(text: "프로필을 불러오지 못했어요."))).eraseToAnyPublisher()
         case .didTapLeadingButton:
             return Just(.requestDismiss).eraseToAnyPublisher()
         case .viewWillAppear:

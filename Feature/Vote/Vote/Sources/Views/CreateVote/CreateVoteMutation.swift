@@ -9,6 +9,12 @@ import DesignSystem
 import Domain
 
 public enum CreateVoteMutation {
+    case prepareAlbum(imageCount: Int, useAi: Bool)
+    case confirmAlbum([CreateVotePhoto], useAi: Bool)
+    case aiDraftPhase
+    case finishAiDraft(FeedAiDraft?)
+    case cancelAiWriting
+    case posting(Bool)
     case changeTitle(String)
     case changeContents(String)
     case changeLink(String)

@@ -82,3 +82,39 @@ enum CommentEndpoint: Endpoint {
         }
     }
 }
+
+enum ReplyEndpoint: Endpoint {
+    case list(feedId: Int, commentId: Int, cursor: Int?, size: Int?)
+    case create(feedId: Int, commentId: Int, content: String)
+    var path: String {
+        switch self {
+        case .list(let feedId, let commentId, _, _), .create(let feedId, let commentId, _):
+            return version.path + "/feeds/\(feedId)/comments/\(commentId)/replies"
+        }
+    }
+    var method: HTTPMethod { if case .list = self { return .get }; return .post }
+    var queryParameters: [String: Any]? {
+        guard case .list(_, _, let cursor, let size) = self else { return nil }
+        var params: [String: Any] = [:]
+        if let cursor { params["cursor"] = cursor }
+        if let size { params["size"] = size }
+        return params
+    }
+    var body: (any Encodable)? {
+        if case .create(_, _, let content) = self { return CommentCreateRequest(content: content) }
+        return nil
+    }
+}
+
+enum CommentLikeEndpoint: Endpoint {
+    case set(feedId: Int, commentId: Int, isLiked: Bool)
+    var path: String {
+        switch self {
+        case .set(let feedId, let commentId, _):
+            return version.path + "/feeds/\(feedId)/comments/\(commentId)/likes"
+        }
+    }
+    var method: HTTPMethod {
+        switch self { case .set(_, _, let isLiked): return isLiked ? .post : .delete }
+    }
+}

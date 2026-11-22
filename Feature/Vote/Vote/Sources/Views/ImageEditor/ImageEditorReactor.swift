@@ -12,8 +12,8 @@ import UIKit
 public final class ImageEditorReactor: BaseReactor<ImageEditorAction, ImageEditorMutation, ImageEditorState> {
     private var dragStart: ImageCropAnchors?
 
-    public init(sourceData: Data, transform: VoteImageTransform = VoteImageTransform()) {
-        super.init(initialState: ImageEditorState(sourceData: sourceData, transform: transform))
+    public init(sourceData: Data, transform: VoteImageTransform = VoteImageTransform(), lockedCropMode: VoteCropMode? = nil) {
+        super.init(initialState: ImageEditorState(sourceData: sourceData, transform: transform, lockedCropMode: lockedCropMode))
     }
 
     public override func mutate(action: ImageEditorAction) -> AnyPublisher<ImageEditorMutation, Never> {
@@ -24,10 +24,16 @@ public final class ImageEditorReactor: BaseReactor<ImageEditorAction, ImageEdito
         switch action {
         case .back:
             dragStart = nil
-            mutation = state.isCropping ? .cancelCrop : .dismiss
+            mutation = state.lockedCropMode == nil && state.isCropping ? .cancelCrop : .dismiss
         case .done:
+            guard !state.isRotationAnimating else { return Empty().eraseToAnyPublisher() }
             dragStart = nil
-            if state.isCropping { mutation = .commitCrop }
+            if state.lockedCropMode != nil {
+                let transform = VoteImageTransform(rotationQuarterTurns: state.transform.rotationQuarterTurns, cropRect: state.editingCropRect)
+                let image = VoteImageProcessor.makeWorkingImage(from: state.sourceImage, anchors: transform.anchors, minimumCropPixelLength: 1)
+                guard let data = image.jpegData(compressionQuality: 0.9) else { return Empty().eraseToAnyPublisher() }
+                mutation = .setResult(VoteImageEditResult(image: image, data: data, transform: transform))
+            } else if state.isCropping { mutation = .commitCrop }
             else {
                 let image = VoteImageProcessor.normalizeOrientation(state.workingImage)
                 let data = state.format == .png ? image.pngData() : image.jpegData(compressionQuality: 0.9)
@@ -35,13 +41,16 @@ public final class ImageEditorReactor: BaseReactor<ImageEditorAction, ImageEdito
                 mutation = .setResult(VoteImageEditResult(image: image, data: data, transform: state.transform))
             }
         case .enterCrop:
+            guard state.lockedCropMode == nil else { return Empty().eraseToAnyPublisher() }
             mutation = .enterCrop
         case .selectCropMode(let mode):
+            guard state.lockedCropMode == nil else { return Empty().eraseToAnyPublisher() }
             mutation = .setCropMode(mode, mode == .free ? state.editingCropRect : geometry.maximumCenteredAnchors(for: mode).nativeRect)
         case .rotateLeft:
             guard !state.isRotationAnimating else { return Empty().eraseToAnyPublisher() }
             let source = VoteImageProcessor.rotateLeft90(state.sourceImage)
-            let crop = state.transform.anchors.map {
+            let currentAnchors = state.lockedCropMode == nil ? state.transform.anchors : anchors
+            let crop = currentAnchors.map {
                 ImageCropAnchors.from(minX: $0.minY, maxX: $0.maxY, minY: 1 - $0.maxX, maxY: 1 - $0.minX)
             }
             let working = VoteImageProcessor.makeWorkingImage(from: source, anchors: crop, minimumCropPixelLength: 1)
@@ -91,6 +100,7 @@ public final class ImageEditorReactor: BaseReactor<ImageEditorAction, ImageEdito
         case .beginRotation: state.isRotationAnimating = true
         case .finishRotation(let source, let working, let transform):
             state.sourceImage = source; state.workingImage = working; state.transform = transform; state.isRotationAnimating = false
+            if state.lockedCropMode != nil { state.editingCropRect = transform.cropRect ?? state.editingCropRect }
         case .setResult(let result): state.result = result
         case .dismiss: state.dismissEventID += 1
         }

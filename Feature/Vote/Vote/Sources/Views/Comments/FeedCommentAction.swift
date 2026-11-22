@@ -8,8 +8,9 @@
 import Domain
 
 public enum FeedCommentAction: Equatable {
-    case configure(FeedCommentContext)
+    case configure(FeedCommentContext, forceReload: Bool = false)
     case changeInput(String)
+    case toggleLike(Int)
     case submit
     case selectSort(CommentSort)
     case loadNext

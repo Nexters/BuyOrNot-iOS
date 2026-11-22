@@ -9,6 +9,8 @@ import Core
 import Domain
 
 public enum FeedCommentMutation {
+    case beginLike(Int)
+    case finishLike(Int, CommentLikeState?)
     case context(FeedCommentContext)
     case input(String)
     case sort(CommentSort)

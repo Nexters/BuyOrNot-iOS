@@ -9,6 +9,7 @@ import Combine
 import CombineReactor
 import Core
 import DesignSystem
+import Domain
 import SnapKit
 import UIKit
 
@@ -52,6 +53,13 @@ public final class MyPageViewController: UIViewController, ReactorView {
         super.viewDidLoad()
         setupUI()
         bind(reactor: reactor)
+        NotificationCenter.default.publisher(for: .userProfileDidChange).receive(on: DispatchQueue.main)
+            .sink { [weak self] in
+                guard let user = $0.object as? User else { return }
+                self?.reactor.send(.profileUpdated(user))
+            }.store(in: &cancellables)
+        NotificationCenter.default.publisher(for: .profileEditLoadDidFail).receive(on: DispatchQueue.main)
+            .sink { [weak self] _ in self?.reactor.send(.profileEditLoadFailed) }.store(in: &cancellables)
     }
 
     public override func viewWillAppear(_ animated: Bool) {
@@ -102,8 +110,14 @@ public final class MyPageViewController: UIViewController, ReactorView {
         profileStackView.addArrangedSubview(profileImageView)
         profileStackView.addArrangedSubview(nameLabel)
         profileStackView.addArrangedSubview(UIView())
+        profileStackView.addArrangedSubview(BNImageView(.right, tintColor: ColorPalette.gray600, size: BNImageSize(14)))
         nameLabel.setContentHuggingPriority(.required, for: .horizontal)
-        let profileView = UIView()
+        let profileView = UIControl()
+        profileStackView.isUserInteractionEnabled = false
+        profileView.accessibilityLabel = "프로필 설정"
+        profileView.isAccessibilityElement = true
+        profileView.accessibilityTraits = .button
+        profileView.addAction { [weak self] _ in self?.reactor.send(.didTapProfile) }
         profileView.addSubview(profileStackView)
         profileStackView.snp.makeConstraints {
             $0.top.bottom.equalToSuperview()

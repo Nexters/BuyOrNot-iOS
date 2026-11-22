@@ -38,6 +38,7 @@ public struct Vote {
     public let title: String?
     public let commentCount: Int
     public let latestComment: CommentPreview?
+    public let voteClosedAt: Date?
 
     public init(
         feedId: Int,
@@ -55,7 +56,8 @@ public struct Vote {
         link: String?,
         title: String?,
         commentCount: Int = 0,
-        latestComment: CommentPreview? = nil
+        latestComment: CommentPreview? = nil,
+        voteClosedAt: Date? = nil
     ) {
         self.feedId = feedId
         self.content = content
@@ -73,5 +75,6 @@ public struct Vote {
         self.title = title
         self.commentCount = commentCount
         self.latestComment = latestComment
+        self.voteClosedAt = voteClosedAt
     }
 }

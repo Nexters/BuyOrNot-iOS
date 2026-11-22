@@ -469,3 +469,13 @@ private final class CreateVoteDelegateSpy: CreateVoteDelegate {
         onCreate?(feedID)
     }
 }
+
+extension VoteMigrationTests {
+    func testExpiredFeedCannotVoteAndDeadlineSurvivesCommentUpdates() {
+        let deadline = Date(timeIntervalSinceNow: -1)
+        let feed = VoteFeedData(id: "42", userName: "작성자", userProfileImageURL: "", category: "기타", timeAgo: "방금 전", content: "내용", productImageURLs: [], price: "100", voteOptions: [.init(id: 0, text: "사", voteCount: 1)], voteClosedAt: deadline)
+        XCTAssertFalse(feed.canVote)
+        XCTAssertTrue(feed.isExpired)
+        XCTAssertEqual(feed.withComments(count: 2, preview: nil).voteClosedAt, deadline)
+    }
+}

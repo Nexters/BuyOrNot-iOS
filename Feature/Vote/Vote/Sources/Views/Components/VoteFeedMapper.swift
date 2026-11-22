@@ -47,7 +47,8 @@ struct VoteFeedMapper {
             canShowMenu: true,
             hasVoted: vote.hasVoted,
             commentCount: vote.commentCount,
-            latestComment: vote.latestComment
+            latestComment: vote.latestComment,
+            voteClosedAt: vote.voteClosedAt
         )
     }
 
@@ -142,7 +143,8 @@ struct VoteFeedMapper {
                 canShowMenu: item.canShowMenu,
                 hasVoted: true,
                 commentCount: item.commentCount,
-                latestComment: item.latestComment
+                latestComment: item.latestComment,
+                voteClosedAt: item.voteClosedAt
             )
         }
 

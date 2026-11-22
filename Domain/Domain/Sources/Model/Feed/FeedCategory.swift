@@ -16,6 +16,7 @@ public enum FeedCategory: String, CaseIterable {
     case book = "BOOK"
     case interior = "INTERIOR"
     case kitchen = "KITCHEN"
+    case chiikawa = "CHIIKAWA"
     case etc = "ETC"
 
     public var displayName: String {
@@ -40,6 +41,8 @@ public enum FeedCategory: String, CaseIterable {
             return "인테리어"
         case .kitchen:
             return "주방 ∙ 식기"
+        case .chiikawa:
+            return "치이카와"
         case .etc:
             return "기타"
         }

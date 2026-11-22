@@ -52,6 +52,7 @@ public final class HomeViewController: UIViewController, ReactorView, VoteFeedPr
     private var previousSampleTime = Date()
     private var sessionStart: Date?
     private var lastVisibleIndex = 0
+    private static let nudgeAnchorRow = 1
 
     // MARK: - Life Cycle
     public init(reactor: HomeReactor) {
@@ -98,7 +99,7 @@ public final class HomeViewController: UIViewController, ReactorView, VoteFeedPr
         snackBar.setConfiguration(.init(delegate: self))
         snackBar.bind(to: snackBarManager)
         let logo = BNImageView(.logo)
-        let notification = VoteUI.iconButton(.notification_fill, color: ColorPalette.gray500) { [weak self] in self?.reactor.send(.didTapNotification) }
+        let notification = VoteUI.iconButton(.notificationFill, color: ColorPalette.gray500) { [weak self] in self?.reactor.send(.didTapNotification) }
         let profile = VoteUI.iconButton(.my, color: ColorPalette.gray500) { [weak self] in self?.reactor.send(.didTapProfile) }
         navigationBar.addSubview(logo)
         navigationBar.addSubview(notification)
@@ -201,15 +202,16 @@ public final class HomeViewController: UIViewController, ReactorView, VoteFeedPr
     }
 
     private func presentFilter() {
+        guard renderedState.selectedTab != .hot else { return }
         VoteOptionSheet.present(on: self, title: "피드 정렬", options: HomeFilter.allCases.map { filter in
             .init(title: filter.rawValue, selected: filter == reactor.currentState.selectedFilter) { [weak self] in self?.reactor.send(.selectFilter(filter)) }
         })
     }
 
     private var feeds: [VoteFeedData] {
-        renderedState.selectedTab == .voteFeed ? renderedState.feeds : renderedState.myFeeds
+        renderedState.selectedTab != .myVotes ? renderedState.feeds : renderedState.myFeeds
     }
-    private var phase: VoteLoadingPhase { renderedState.selectedTab == .voteFeed ? renderedState.feedPhase : renderedState.myFeedPhase }
+    private var phase: VoteLoadingPhase { renderedState.selectedTab != .myVotes ? renderedState.feedPhase : renderedState.myFeedPhase }
 
     private func render(_ state: HomeState) {
         let previousState = renderedState
@@ -245,8 +247,7 @@ public final class HomeViewController: UIViewController, ReactorView, VoteFeedPr
                 let previousLastIndexPath = IndexPath(row: previousFeeds.count - 1, section: 0)
                 if let cell = tableView.cellForRow(at: previousLastIndexPath) as? VoteFeedTableCell {
                     let feed = feeds[previousLastIndexPath.row]
-                    let tooltipID = feeds.first { !($0.link ?? "").isEmpty }?.id
-                    cell.feedView.setConfiguration(.init(data: feed, showTooltip: feed.id == tooltipID,
+                    cell.feedView.setConfiguration(.init(data: feed,
                                                          showDivider: true, delegate: self))
                 }
                 tableView.insertRows(at: indexPaths, with: .none)
@@ -255,11 +256,10 @@ public final class HomeViewController: UIViewController, ReactorView, VoteFeedPr
         } else if previousState.selectedTab != state.selectedTab || previousPhase != phase || previousFeeds.map(\.id) != feeds.map(\.id) {
             tableView.reloadData()
         } else if previousFeeds != feeds {
-            let tooltipID = feeds.first { !($0.link ?? "").isEmpty }?.id
             for indexPath in tableView.indexPathsForVisibleRows ?? [] {
                 guard feeds.indices.contains(indexPath.row), let cell = tableView.cellForRow(at: indexPath) as? VoteFeedTableCell else { continue }
                 let feed = feeds[indexPath.row]
-                cell.feedView.setConfiguration(.init(data: feed, showTooltip: feed.id == tooltipID,
+                cell.feedView.setConfiguration(.init(data: feed,
                                                      showDivider: indexPath.row < feeds.count - 1, delegate: self))
             }
             let previewHeightChanged = zip(previousFeeds, feeds).contains { ($0.latestComment == nil) != ($1.latestComment == nil) }
@@ -267,7 +267,7 @@ public final class HomeViewController: UIViewController, ReactorView, VoteFeedPr
                 UIView.performWithoutAnimation { tableView.beginUpdates(); tableView.endUpdates() }
             }
         }
-        if state.isLoadingMore && state.selectedTab == .voteFeed {
+        if state.isLoadingMore && state.selectedTab != .myVotes {
             let indicator = UIActivityIndicatorView(style: .medium)
             indicator.frame.size.height = 60
             indicator.startAnimating()
@@ -289,16 +289,16 @@ public final class HomeViewController: UIViewController, ReactorView, VoteFeedPr
             indicator.startAnimating()
             stack.addArrangedSubview(VoteUI.inset(indicator, UIEdgeInsets(top: 100, left: 0, bottom: 0, right: 0)))
         } else if phase == .error {
-            let error = VoteUI.empty(image: .error_image, title: "내용을 불러오지 못했어요")
+            let error = VoteUI.empty(image: .errorImage, title: "내용을 불러오지 못했어요")
             error.setCustomSpacing(20, after: error.arrangedSubviews[1])
             error.addArrangedSubview(BNButton(text: "새로고침", type: .secondarySmall, state: .enabled, width: 69) { [weak self] in
                 self?.reactor.send(.retry)
             })
             stack.addArrangedSubview(VoteUI.inset(error, UIEdgeInsets(top: 140, left: 20, bottom: 0, right: 20)))
         } else if feeds.isEmpty {
-            let empty = VoteUI.empty(image: .category_empty_image, title: "첫번째 투표를 올려보세요!", imageSize: 240)
+            let empty = VoteUI.empty(image: .categoryEmptyImage, title: "첫번째 투표를 올려보세요!", imageSize: 240)
             if let imageView = empty.arrangedSubviews.first,
-               let image = BNImage.image(.category_empty_image), image.size.width > 0 {
+               let image = BNImage.image(.categoryEmptyImage), image.size.width > 0 {
                 imageView.snp.remakeConstraints {
                     $0.width.equalTo(240)
                     $0.height.equalTo(240 * image.size.height / image.size.width)
@@ -308,10 +308,6 @@ public final class HomeViewController: UIViewController, ReactorView, VoteFeedPr
             empty.setCustomSpacing(20, after: empty.arrangedSubviews[1])
             empty.addArrangedSubview(BNButton(text: "투표 등록하기", type: .secondarySmall, state: .enabled) { [weak self] in self?.reactor.send(.didTapCreateVote) })
             stack.addArrangedSubview(VoteUI.inset(empty, UIEdgeInsets(top: 90, left: 20, bottom: 0, right: 20)))
-        } else if renderedState.selectedTab == .voteFeed, renderedState.showBanner {
-            bannerView.delegate = self
-            stack.addArrangedSubview(VoteUI.inset(bannerView, UIEdgeInsets(top: 6, left: 20, bottom: 20, right: 20)))
-            stack.addArrangedSubview(VoteUI.inset(BNDivider(size: .s), UIEdgeInsets(top: 0, left: 20, bottom: 0, right: 20)))
         }
         tableView.tableHeaderView = stack
         resizeHeader()
@@ -332,6 +328,34 @@ public final class HomeViewController: UIViewController, ReactorView, VoteFeedPr
             self.categoryContainer.isHidden = !visible || self.phase == .error
             self.view.layoutIfNeeded()
         }
+    }
+
+    private func presentCreateNudgeIfNeeded() {
+        guard reactor.canPresentCreateNudge, renderedState.selectedTab == .voteFeed,
+              phase == .success, feeds.count > Self.nudgeAnchorRow,
+              tableView.isDragging || tableView.isDecelerating,
+              tableView.contentOffset.y >= tableView.rectForRow(at: IndexPath(row: Self.nudgeAnchorRow, section: 0)).maxY,
+              presentedViewController == nil, navigationController?.topViewController === self else { return }
+        let content = VoteUI.stack(spacing: 26)
+        content.isLayoutMarginsRelativeArrangement = true
+        content.layoutMargins = UIEdgeInsets(top: 8, left: 18, bottom: 16, right: 18)
+        let illustration = BNImageView(.feedCreateNudge)
+        let title = BNText("살까말까 고민되는 상품이 있으신가요?", style: .t1b, color: ColorPalette.gray950)
+        let subtitle = BNText("고민 중인 아이템이 있다면 등록해보세요!", style: .b4m, color: ColorPalette.gray700)
+        title.textAlignment = .center
+        subtitle.textAlignment = .center
+        let message = VoteUI.stack([title, subtitle], spacing: 8)
+        illustration.snp.makeConstraints { $0.height.equalTo(142) }
+        let body = VoteUI.stack([message, illustration], spacing: 2)
+        content.addArrangedSubview(body)
+        weak var sheet: BNBottomSheetViewController?
+        let button = BNButton(text: "투표 등록", type: .primary, state: .enabled) { [weak self] in
+            sheet?.dismissSheet { self?.reactor.send(.didTapCreateVote) }
+        }
+        content.addArrangedSubview(button)
+        let controller = BNBottomSheetViewController(handleBottomSpacing: 26, contentView: content)
+        sheet = controller
+        if controller.show(on: self) { reactor.send(.createNudgePresented) }
     }
 
     private func startSession() {
@@ -367,8 +391,7 @@ extension HomeViewController: UITableViewDataSource, UITableViewDelegate {
     public func tableView(_ tableView: UITableView, cellForRowAt indexPath: IndexPath) -> UITableViewCell {
         guard let cell = tableView.dequeueReusableCell(withIdentifier: VoteFeedTableCell.reuseIdentifier, for: indexPath) as? VoteFeedTableCell else { return UITableViewCell() }
         let feed = feeds[indexPath.row]
-        let tooltipID = feeds.first { !($0.link ?? "").isEmpty }?.id
-        cell.feedView.setConfiguration(.init(data: feed, showTooltip: feed.id == tooltipID, showDivider: indexPath.row < feeds.count - 1, delegate: self))
+        cell.feedView.setConfiguration(.init(data: feed, showDivider: indexPath.row < feeds.count - 1, delegate: self))
         return cell
     }
 
@@ -380,7 +403,7 @@ extension HomeViewController: UITableViewDataSource, UITableViewDelegate {
 
     public func tableView(_ tableView: UITableView, willDisplay cell: UITableViewCell, forRowAt indexPath: IndexPath) {
         lastVisibleIndex = max(tableView.indexPathsForVisibleRows?.map(\.row).max() ?? 0, indexPath.row)
-        if renderedState.selectedTab == .voteFeed, feeds.indices.contains(indexPath.row) {
+        if renderedState.selectedTab != .myVotes, feeds.indices.contains(indexPath.row) {
             reactor.send(.loadMore(feeds[indexPath.row].id))
         }
     }
@@ -391,6 +414,7 @@ extension HomeViewController: UITableViewDataSource, UITableViewDelegate {
     }
     
     public func scrollViewDidScroll(_ scrollView: UIScrollView) {
+        presentCreateNudgeIfNeeded()
         lastVisibleIndex = tableView.indexPathsForVisibleRows?.map(\.row).max() ?? lastVisibleIndex
         guard scrollView.isDragging else { return }
         let translation = scrollView.panGestureRecognizer.translation(in: scrollView).y

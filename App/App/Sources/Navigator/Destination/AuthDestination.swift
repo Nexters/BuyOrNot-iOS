@@ -6,6 +6,7 @@
 //
 
 enum AuthDestination: Hashable, Destination {
+    case profileEdit
     case terms
     case accountSetting
     case deleteAccount
@@ -13,7 +14,7 @@ enum AuthDestination: Hashable, Destination {
 
     var transitionStyle: DestinationTransitionStyle {
         switch self {
-        case .terms, .accountSetting, .deleteAccount, .blockedAccounts:
+        case .terms, .accountSetting, .deleteAccount, .blockedAccounts, .profileEdit:
             return .navigationPush
         }
     }

@@ -106,3 +106,52 @@ private final class CommentErrorURLProtocol: URLProtocol {
     }
     override func stopLoading() {}
 }
+
+extension CommentNetworkTests {
+    func testRepliesDecodeWithoutVoteChoiceOrNestedReplyFields() throws {
+        let payload = """
+        {"content":[{"id":2,"parentId":1,"authorType":"MEMBER","nickname":"답글 작성자","content":"답글","isMine":true,"isAuthor":false,"createdAt":"2026-11-05T12:00:00"}],"nextCursor":2,"hasNext":true}
+        """
+        let page = try JSONDecoder().decode(CommentPageResponse.self, from: Data(payload.utf8)).toDomain()
+        XCTAssertEqual(page.comments.first?.id, 2)
+        XCTAssertNil(page.comments.first?.voteChoice)
+        XCTAssertEqual(page.comments.first?.replies.count, 0)
+        XCTAssertTrue(page.hasNext)
+        XCTAssertEqual(page.nextCursor, 2)
+    }
+
+    func testFeedDeadlineParsesKoreanLocalTimeAsAnAbsoluteInstant() throws {
+        let payload = """
+        {"feedId":42,"content":"내용","price":100,"category":"ETC","yesCount":1,"noCount":0,"totalCount":1,"feedStatus":"OPEN","images":[],"author":{"userId":1,"nickname":"작성자","profileImage":""},"createdAt":"2026-11-03T12:00:00","voteClosedAt":"2026-11-05T12:00:00"}
+        """
+        let vote = try JSONDecoder().decode(FeedsResponse.self, from: Data(payload.utf8)).toDomain()
+        let expected = ISO8601DateFormatter().date(from: "2026-11-05T03:00:00Z")
+        XCTAssertEqual(vote.voteClosedAt, expected)
+    }
+    func testHotCursorPreservesVoteCountAndFeedID() throws {
+        let payload = """
+        {"content":[],"nextCursor":"120_42","hasNext":true}
+        """
+        let page = try JSONDecoder().decode(HotFeedPageResponse.self, from: Data(payload.utf8))
+        XCTAssertEqual(page.nextCursor, "120_42")
+        let endpoint = FeedEndpoint.getHotFeeds(cursor: page.nextCursor, size: 10, category: "ETC")
+        XCTAssertEqual(endpoint.path, "/api/v2/feeds/hot")
+        XCTAssertEqual(endpoint.queryParameters?["cursor"] as? String, "120_42")
+    }
+}
+
+extension CommentNetworkTests {
+    func testCommentLikeFieldsAndEndpoints() throws {
+        let payload = """
+        {"id":1,"authorType":"MEMBER","nickname":"작성자","content":"의견","isMine":false,"isAuthor":false,"createdAt":"2026-11-08T12:00:00","likeCount":120,"isLiked":true,"replyCount":3}
+        """
+        let comment = try JSONDecoder().decode(CommentResponse.self, from: Data(payload.utf8)).toDomain()
+        XCTAssertEqual(comment.likeCount, 120)
+        XCTAssertTrue(comment.isLiked)
+        XCTAssertEqual(comment.replyCount, 3)
+        let endpoint = CommentLikeEndpoint.set(feedId: 42, commentId: 1, isLiked: true)
+        XCTAssertEqual(endpoint.path, "/api/v1/feeds/42/comments/1/likes")
+        XCTAssertEqual(endpoint.method, .post)
+        XCTAssertEqual(CommentLikeEndpoint.set(feedId: 42, commentId: 1, isLiked: false).method, .delete)
+    }
+}

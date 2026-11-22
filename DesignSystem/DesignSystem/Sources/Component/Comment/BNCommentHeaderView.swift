@@ -83,7 +83,7 @@ public final class BNCommentHeaderView: UIView {
         buttonConfig.contentInsets = .init(top: 10, leading: 20, bottom: 10, trailing: 20)
         buttonConfig.attributedTitle = AttributedString(
             NSAttributedString(string: configuration.title, attributes: [.font: BNFont.uiFont(.b4m), .foregroundColor: ColorPalette.gray800]))
-        buttonConfig.image = BNImage.image(.arrow_down)?.withRenderingMode(.alwaysTemplate)
+        buttonConfig.image = BNImage.image(.arrowDown)?.withRenderingMode(.alwaysTemplate)
         buttonConfig.baseForegroundColor = ColorPalette.gray800
         buttonConfig.imagePlacement = .trailing
         buttonConfig.imagePadding = 6

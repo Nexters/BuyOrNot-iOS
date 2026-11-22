@@ -31,7 +31,7 @@ public final class DeleteAccountViewController: UIViewController, ReactorView, B
     private var lastSnackBarEventId = 0
     private let titleLabel = BNText("", style: .h3b)
     private let guideLabel = BNText("지금까지의 투표들이 전부 사라져요 :(", style: .p1m, color: ColorPalette.gray700)
-    private let imageView = BNImageView(.delete_account, contentMode: .scaleAspectFit)
+    private let imageView = BNImageView(.deleteAccount, contentMode: .scaleAspectFit)
     private lazy var deleteButton = BNButton(text: "탈퇴하기", type: .primary, state: .enabled) { [weak self] in
         self?.reactor.send(.didTapDeleteAccount)
     }

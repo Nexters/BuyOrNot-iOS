@@ -81,7 +81,7 @@ public final class BlockedAccountsViewController: UIViewController, ReactorView 
         view.backgroundColor = ColorPalette.gray0
         tableView.dataSource = self
         snackBar.bind(to: snackBarManager)
-        let imageView = BNImageView(.blocked_empty_image, contentMode: .scaleAspectFit)
+        let imageView = BNImageView(.blockedEmptyImage, contentMode: .scaleAspectFit)
         imageView.snp.makeConstraints { $0.size.equalTo(140) }
         let titleLabel = BNText("차단된 사용자가 없어요", style: .t1b, color: ColorPalette.gray800)
         titleLabel.textAlignment = .center

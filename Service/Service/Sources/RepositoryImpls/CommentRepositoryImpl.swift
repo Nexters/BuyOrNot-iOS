@@ -34,6 +34,21 @@ public final class CommentRepositoryImpl: CommentRepository {
         }
     }
 
+    public func setCommentLike(feedId: Int, commentId: Int, isLiked: Bool) async throws -> CommentLikeState {
+        let response: BaseResponse<CommentLikeResponse> = try await request(CommentLikeEndpoint.set(feedId: feedId, commentId: commentId, isLiked: isLiked))
+        return CommentLikeState(likeCount: response.data.likeCount, isLiked: response.data.isLiked)
+    }
+
+    public func getReplies(feedId: Int, commentId: Int, cursor: Int?, size: Int?) async throws -> CommentPage {
+        let response: BaseResponse<CommentPageResponse> = try await request(ReplyEndpoint.list(feedId: feedId, commentId: commentId, cursor: cursor, size: size))
+        return try response.data.toDomain()
+    }
+
+    public func postReply(feedId: Int, commentId: Int, content: String) async throws -> Int {
+        let response: BaseResponse<CommentCreateResponse> = try await request(ReplyEndpoint.create(feedId: feedId, commentId: commentId, content: content))
+        return response.data.id
+    }
+
     public func getComments(
         feedId: Int,
         cursor: Int? = nil,

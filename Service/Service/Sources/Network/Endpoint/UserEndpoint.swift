@@ -6,6 +6,7 @@
 //
 
 enum UserEndpoint: Endpoint {
+    case updateProfile(UserProfileUpdateRequest)
     case getMe
     case deleteMe
     case postAppOpen
@@ -17,6 +18,8 @@ enum UserEndpoint: Endpoint {
     var path: String {
         let prefix = "/users"
         let path = switch self {
+        case .updateProfile:
+            "/me/profile"
         case .getMe, .deleteMe:
             "/me"
         case .postAppOpen:
@@ -39,13 +42,15 @@ enum UserEndpoint: Endpoint {
                 .delete
         case .postAppOpen, .blockUser:
                 .post
-        case .patchFcmToken:
+        case .patchFcmToken, .updateProfile:
                 .patch
         }
     }
     
     var body: Encodable? {
         switch self {
+        case .updateProfile(let body):
+            return body
         case .patchFcmToken(let body):
             return body
         default:

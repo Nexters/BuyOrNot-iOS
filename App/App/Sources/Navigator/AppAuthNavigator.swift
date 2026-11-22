@@ -23,6 +23,10 @@ final class AppAuthNavigator: AuthNavigator {
         router.navigate(to: AuthDestination.terms)
     }
 
+    func navigateToProfileEdit() {
+        router.navigate(to: AuthDestination.profileEdit)
+    }
+
     func navigateToAccountSetting() {
         router.navigate(to: AuthDestination.accountSetting)
     }

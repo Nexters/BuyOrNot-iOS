@@ -232,6 +232,7 @@ final class VoteLayoutTests: XCTestCase {
 }
 
 private final class MyPageLayoutNavigator: AuthNavigator {
+    func navigateToProfileEdit() {}
     func navigateToTerms() {}
     func navigateToAccountSetting() {}
     func navigateToDeleteAccount() {}

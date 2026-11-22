@@ -14,15 +14,23 @@ import Foundation
 public final class FeedCommentReactor: BaseReactor<FeedCommentAction, FeedCommentMutation, FeedCommentState> {
     private let repository: CommentRepository
     private let feedID: Int
+    private let parentID: Int?
     private weak var delegate: FeedCommentDelegate?
     private var generation = 0
     private let pageSize = 20
 
-    public init(repository: CommentRepository, feedID: Int, delegate: FeedCommentDelegate? = nil) {
+    public init(repository: CommentRepository, feedID: Int, parentID: Int? = nil, rootComment: Comment? = nil, delegate: FeedCommentDelegate? = nil) {
         self.repository = repository
         self.feedID = feedID
+        self.parentID = parentID
         self.delegate = delegate
-        super.init(initialState: FeedCommentState())
+        var state = FeedCommentState()
+        state.rootComment = rootComment
+        super.init(initialState: state)
+    }
+
+    func replyReactor(parent: Comment) -> FeedCommentReactor {
+        FeedCommentReactor(repository: repository, feedID: feedID, parentID: parent.id, rootComment: parent, delegate: delegate)
     }
 
     public func setDelegate(_ delegate: FeedCommentDelegate?) {
@@ -31,8 +39,8 @@ public final class FeedCommentReactor: BaseReactor<FeedCommentAction, FeedCommen
 
     public override func mutate(action: FeedCommentAction) -> AnyPublisher<FeedCommentMutation, Never> {
         switch action {
-        case .configure(let context):
-            guard context != currentState.context else {
+        case .configure(let context, let forceReload):
+            guard forceReload || context != currentState.context else {
                 return Empty().eraseToAnyPublisher()
             }
             if context.canView {
@@ -57,6 +65,21 @@ public final class FeedCommentReactor: BaseReactor<FeedCommentAction, FeedCommen
                 return Empty().eraseToAnyPublisher()
             }
             return load(sort: currentState.sort, cursor: currentState.nextCursor, append: true)
+        case .toggleLike(let id):
+            guard currentState.context?.isGuest == false, currentState.canView,
+                  !currentState.updatingLikeIDs.contains(id),
+                  let comment = (parentID == nil ? currentState.comments.first { $0.id == id } : currentState.rootComment),
+                  comment.id == id else { return Empty().eraseToAnyPublisher() }
+            return VoteEffect.run { [weak self] () -> [FeedCommentMutation] in
+                guard let self else { return [] }
+                do {
+                    let result = try await repository.setCommentLike(feedId: feedID, commentId: id, isLiked: !comment.isLiked)
+                    delegate?.commentsDidChange(feedID: feedID)
+                    return [.finishLike(id, result)]
+                } catch {
+                    return [.finishLike(id, nil), .notice("공감을 반영하지 못했어요. 다시 시도해 주세요.")]
+                }
+            }.prepend(.beginLike(id)).eraseToAnyPublisher()
         case .submit:
             guard currentState.canSubmit else {
                 return Empty().eraseToAnyPublisher()
@@ -67,7 +90,11 @@ public final class FeedCommentReactor: BaseReactor<FeedCommentAction, FeedCommen
                     return []
                 }
                 do {
-                    _ = try await repository.postComment(feedId: feedID, content: content)
+                    if let parentID {
+                        _ = try await repository.postReply(feedId: feedID, commentId: parentID, content: content)
+                    } else {
+                        _ = try await repository.postComment(feedId: feedID, content: content)
+                    }
                     delegate?.commentsDidChange(feedID: feedID)
                     return [.posted, .notice("의견을 남겼어요!")]
                 } catch {
@@ -89,9 +116,7 @@ public final class FeedCommentReactor: BaseReactor<FeedCommentAction, FeedCommen
                 }.eraseToAnyPublisher()
         case .requestDelete(let id), .requestReport(let id):
             guard currentState.context?.isGuest == false,
-                let comment = currentState.comments.first(where: {
-                    $0.id == id
-                })
+                let comment = currentState.comment(id: id)
             else {
                 return Empty().eraseToAnyPublisher()
             }
@@ -119,9 +144,7 @@ public final class FeedCommentReactor: BaseReactor<FeedCommentAction, FeedCommen
             ).eraseToAnyPublisher()
         case .confirmDelete(let id), .confirmReport(let id):
             guard currentState.context?.isGuest == false,
-                let comment = currentState.comments.first(where: {
-                    $0.id == id
-                })
+                let comment = currentState.comment(id: id)
             else {
                 return Just(.alert(nil)).eraseToAnyPublisher()
             }
@@ -165,6 +188,13 @@ public final class FeedCommentReactor: BaseReactor<FeedCommentAction, FeedCommen
     public override func reduce(state: FeedCommentState, mutation: FeedCommentMutation) -> FeedCommentState {
         var state = state
         switch mutation {
+        case .beginLike(let id): state.updatingLikeIDs.insert(id)
+        case .finishLike(let id, let result):
+            state.updatingLikeIDs.remove(id)
+            if let result {
+                state.comments = state.comments.map { $0.id == id ? $0.updatingLike(result) : $0 }
+                if state.rootComment?.id == id { state.rootComment = state.rootComment?.updatingLike(result) }
+            }
         case .context(let context):
             state.context = context
             state.count = context.count
@@ -211,12 +241,11 @@ public final class FeedCommentReactor: BaseReactor<FeedCommentAction, FeedCommen
             state.isSubmitting = false
             state.isSubmitBlocked = blocked
         case .remove(let id):
-            if state.comments.contains(where: {
-                $0.id == id
-            }) {
-                state.comments.removeAll {
-                    $0.id == id
-                }
+            if let root = state.comments.first(where: { $0.id == id }) {
+                state.comments.removeAll { $0.id == id }
+                state.count = max(state.count - 1 - root.replyCount, 0)
+            } else if state.comment(id: id) != nil {
+                state.comments = state.comments.map { $0.removingReply(id: id) }
                 state.count = max(state.count - 1, 0)
             }
         case .alert(let alert): state.alert = alert
@@ -237,7 +266,25 @@ public final class FeedCommentReactor: BaseReactor<FeedCommentAction, FeedCommen
                 return []
             }
             do {
-                let page = try await repository.getComments(feedId: feedID, cursor: cursor, size: pageSize, sort: sort)
+                let page: CommentPage
+                if let parentID {
+                    var result = try await repository.getReplies(feedId: feedID, commentId: parentID, cursor: cursor, size: pageSize)
+                    if sort == .latest && !append {
+                        var replies = result.comments
+                        while result.hasNext, let next = result.nextCursor {
+                            let nextPage = try await repository.getReplies(feedId: feedID, commentId: parentID, cursor: next, size: pageSize)
+                            guard requestGeneration == generation else { return [] }
+                            replies += nextPage.comments
+                            if nextPage.nextCursor == next { break }
+                            result = nextPage
+                        }
+                        page = CommentPage(comments: replies, nextCursor: result.nextCursor, hasNext: false)
+                    } else {
+                        page = result
+                    }
+                } else {
+                    page = try await repository.getComments(feedId: feedID, cursor: cursor, size: pageSize, sort: sort)
+                }
                 guard requestGeneration == generation else {
                     return []
                 }

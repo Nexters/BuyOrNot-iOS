@@ -19,6 +19,7 @@ public final class FeedDetailReactor: BaseReactor<FeedDetailAction, FeedDetailMu
     public let argument: Argument
     private var subscriptions = Set<AnyCancellable>()
     private var pendingVoteOptionID: Int?
+    private var refreshGeneration = 0
 
     public init(feedRepository: FeedRepository, userRepository: UserRepository, commentRepository: CommentRepository, argument: Argument) {
         self.argument = argument
@@ -30,14 +31,16 @@ public final class FeedDetailReactor: BaseReactor<FeedDetailAction, FeedDetailMu
         super.init(initialState: FeedDetailState())
         state.compactMap(\.feed).sink { [weak self] feed in
             guard let self else { return }
-            let user = userRepository.getCachedUser()
-            let context = FeedCommentContext(
-                isOwner: feed.isMine, isGuest: user?.socialAccount == nil,
-                hasVoted: feed.hasVoted, isClosed: feed.isPeriodDone,
-                selectedVoteID: feed.hasVoted ? feed.selectedVoteId : nil, profileImageURL: user?.profileImage,
-                count: feed.commentCount)
+            let context = commentContext(for: feed)
             comments.send(.configure(context))
         }.store(in: &subscriptions)
+    }
+
+    private func commentContext(for feed: VoteFeedData) -> FeedCommentContext {
+        let user = userRepository.getCachedUser()
+        return FeedCommentContext(isOwner: feed.isMine, isGuest: user?.socialAccount == nil,
+            hasVoted: feed.hasVoted, isClosed: feed.isPeriodDone, selectedVoteID: feed.hasVoted ? feed.selectedVoteId : nil,
+            profileImageURL: user?.profileImage, count: feed.commentCount)
     }
 
     public override func mutate(action: FeedDetailAction) -> AnyPublisher<FeedDetailMutation, Never> {
@@ -47,6 +50,8 @@ public final class FeedDetailReactor: BaseReactor<FeedDetailAction, FeedDetailMu
         if case .didCopyShareLink = action {
             return Just(.snackBar(BNSnackBarItem(text: "링크를 복사했어요."))).eraseToAnyPublisher()
         }
+        if case .refreshAfterReplies = action { refreshGeneration += 1 }
+        let requestGeneration = refreshGeneration
         let feed = currentState.feed
         if case .vote(let optionID) = action {
             guard let feed, feed.canVote, pendingVoteOptionID == nil, feed.voteOptions.contains(where: { $0.id == optionID }) else {
@@ -59,6 +64,12 @@ public final class FeedDetailReactor: BaseReactor<FeedDetailAction, FeedDetailMu
             }
             do {
                 switch action {
+                case .refreshAfterReplies:
+                    let vote = try await feedRepository.getFeedDetail(feedId: feedID)
+                    guard requestGeneration == refreshGeneration else { return [] }
+                    let refreshed = mapper.make(vote)
+                    comments.send(.configure(commentContext(for: refreshed), forceReload: true))
+                    return [.setFeed(refreshed)]
                 case .viewDidLoad:
                     if let user = try? await userRepository.getMe() {
                         userRepository.cacheUser(user)
@@ -88,6 +99,11 @@ public final class FeedDetailReactor: BaseReactor<FeedDetailAction, FeedDetailMu
                 case .didTapLeadingButton, .didCopyShareLink: return []
                 }
             } catch {
+                if case .refreshAfterReplies = action {
+                    guard requestGeneration == refreshGeneration else { return [] }
+                    comments.send(.reload)
+                    return [.snackBar(BNSnackBarItem(text: "게시글을 새로 불러오지 못했어요. 다시 시도해 주세요."))]
+                }
                 if case .viewDidLoad = action {
                     return [.setPhase(.error)]
                 }

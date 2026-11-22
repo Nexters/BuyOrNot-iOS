@@ -20,6 +20,7 @@ public final class BNCommentInputView: UIView, UITextViewDelegate {
         public let text: String
         public let profileImageURL: String?
         public let votedOption: String?
+        public let replyRecipient: String?
         public let isEnabled: Bool
         public let canSubmit: Bool
         public let placeholder: String
@@ -27,11 +28,12 @@ public final class BNCommentInputView: UIView, UITextViewDelegate {
 
         public init(
             text: String, profileImageURL: String?, votedOption: String?, isEnabled: Bool, canSubmit: Bool,
-            placeholder: String, delegate: BNCommentInputViewDelegate?
+            placeholder: String, replyRecipient: String? = nil, delegate: BNCommentInputViewDelegate?
         ) {
             self.text = text
             self.profileImageURL = profileImageURL
             self.votedOption = votedOption
+            self.replyRecipient = replyRecipient
             self.isEnabled = isEnabled
             self.canSubmit = canSubmit
             self.placeholder = placeholder
@@ -78,7 +80,7 @@ public final class BNCommentInputView: UIView, UITextViewDelegate {
         $0.accessibilityLabel = "댓글 등록"
         $0.accessibilityIdentifier = "comment.submit"
     }
-    private let submitImage = BNImageView(.arrow_up, size: .init(18))
+    private let submitImage = BNImageView(.arrowUp, size: .init(18))
     private let row = UIView()
     private let stack = UIStackView().then {
         $0.axis = .vertical
@@ -110,7 +112,8 @@ public final class BNCommentInputView: UIView, UITextViewDelegate {
         votedLabel.snp.makeConstraints {
             $0.top.equalToSuperview().offset(10)
             $0.centerX.bottom.equalToSuperview()
-            $0.width.lessThanOrEqualTo(197)
+            $0.leading.greaterThanOrEqualToSuperview().offset(20)
+            $0.trailing.lessThanOrEqualToSuperview().inset(20)
         }
         [avatar, textView, placeholder, submit].forEach(row.addSubview)
         textView.snp.makeConstraints {
@@ -162,8 +165,12 @@ public final class BNCommentInputView: UIView, UITextViewDelegate {
         placeholder.text = configuration.placeholder
         placeholder.apply(style: .b4m, color: configuration.isEnabled ? ColorPalette.gray600 : ColorPalette.gray500)
         placeholder.isHidden = !configuration.text.isEmpty
-        votedContainer.isHidden = configuration.votedOption == nil
-        if let option = configuration.votedOption {
+        votedContainer.isHidden = configuration.votedOption == nil && configuration.replyRecipient == nil
+        if let nickname = configuration.replyRecipient {
+            votedLabel.attributedText = nil
+            votedLabel.text = "‘\(nickname)’ 님에게 답글 남기는 중"
+            votedLabel.apply(style: .b6m, color: ColorPalette.gray800)
+        } else if let option = configuration.votedOption {
             let text = "‘\(option)’에 투표했어요"
             let attributed = NSMutableAttributedString(string: text)
             attributed.addAttribute(.foregroundColor, value: ColorPalette.orange100, range: (text as NSString).range(of: option))
@@ -178,7 +185,7 @@ public final class BNCommentInputView: UIView, UITextViewDelegate {
         }
         submit.isEnabled = configuration.isEnabled && configuration.canSubmit
         submit.backgroundColor = submit.isEnabled ? ColorPalette.gray950 : ColorPalette.gray100
-        submitImage.image = BNImage.image(.arrow_up)?.withRenderingMode(.alwaysTemplate)
+        submitImage.image = BNImage.image(.arrowUp)?.withRenderingMode(.alwaysTemplate)
         submitImage.tintColor = submit.isEnabled ? ColorPalette.gray0 : (configuration.isEnabled ? ColorPalette.gray600 : ColorPalette.gray400)
         updateTextHeight()
     }

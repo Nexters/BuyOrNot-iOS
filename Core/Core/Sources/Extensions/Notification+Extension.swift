@@ -8,6 +8,8 @@
 import Foundation
 
 public extension Notification.Name {
+    static let userProfileDidChange = Notification.Name("userProfileDidChange")
+    static let profileEditLoadDidFail = Notification.Name("profileEditLoadDidFail")
     static let authSessionDidExpire = Notification.Name("authSessionDidExpire")
     static let analyticsUserIdDidChange = Notification.Name("analyticsUserIdDidChange")
     static let didReceiveRemotePushPayload = Notification.Name("didReceiveRemotePushPayload")

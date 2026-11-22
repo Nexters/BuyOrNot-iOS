@@ -45,7 +45,14 @@ public final class FeedDetailViewController: VoteScreenViewController, ReactorVi
     private var lastNoticeID = 0
     private var lastDismissEventID = 0
     private var rows: [Row] = []
-    private var listSignature = ""
+    private struct CommentListSnapshot: Equatable {
+        let comments: [Comment]
+        let canView: Bool
+        let canWrite: Bool
+        let sort: CommentSort
+        let updatingLikeIDs: Set<Int>
+    }
+    private var listSnapshot: CommentListSnapshot?
     private var menuOverlay: UIControl?
     private var menuAction: MenuAction?
     private var pendingEntry = true
@@ -126,6 +133,7 @@ public final class FeedDetailViewController: VoteScreenViewController, ReactorVi
     }
 
     private func render(_ state: FeedDetailState) {
+        let previousFeed = parentState.feed
         parentState = state
         state.phase == .loading ? activityIndicator.startAnimating() : activityIndicator.stopAnimating()
         errorLabel.isHidden = state.phase != .error
@@ -135,6 +143,9 @@ public final class FeedDetailViewController: VoteScreenViewController, ReactorVi
         if let feed = state.feed {
             configureFeed(feed)
             rebuildRows()
+            if let previousFeed, !feed.hasSameContent(as: previousFeed), !rows.isEmpty {
+                tableView.reloadRows(at: [IndexPath(row: 0, section: 0)], with: .none)
+            }
         }
         if lastSnackBarEventID != state.snackBarEvent.id, let item = state.snackBarEvent.item {
             lastSnackBarEventID = state.snackBarEvent.id
@@ -155,7 +166,7 @@ public final class FeedDetailViewController: VoteScreenViewController, ReactorVi
         commentState = state
         commentHeader.setConfiguration(.init(title: state.sort == .registered ? "등록순" : "최신순", showsSort: state.canView, delegate: self))
         let context = state.context
-        let placeholder = context?.isGuest == true ? "로그인 후 의견을 작성할 수 있어요." : (context?.isClosed == true ? "투표가 마감되었어요." : "댓글을 남겨주세요!")
+        let placeholder = context?.isGuest == true ? "로그인 후 의견을 작성할 수 있어요." : "댓글을 남겨주세요!"
         input.setConfiguration(
             .init(
                 text: state.input, profileImageURL: context?.profileImageURL,
@@ -195,11 +206,12 @@ public final class FeedDetailViewController: VoteScreenViewController, ReactorVi
                 next.append(.loading)
             }
         }
-        let signature = "\(commentState.canView)-\(commentState.canWrite)-\(commentState.context?.isClosed == true)-\(commentState.sort)"
-        guard force || next != rows || signature != listSignature else { return }
+        let snapshot = CommentListSnapshot(comments: commentState.comments, canView: commentState.canView,
+            canWrite: commentState.canWrite, sort: commentState.sort, updatingLikeIDs: commentState.updatingLikeIDs)
+        guard force || next != rows || snapshot != listSnapshot else { return }
         let previousRows = rows
         rows = next
-        listSignature = signature
+        listSnapshot = snapshot
         if previousRows.isEmpty {
             tableView.reloadData()
         } else {
@@ -319,9 +331,20 @@ extension FeedDetailViewController: UITableViewDataSource, UITableViewDelegate {
                     .init(
                         id: id, nickname: comment.nickname, profileImageURL: comment.profileImage,
                         time: CommentTimeFormatter.text(comment.createdAt), content: comment.content,
-                        tag: tag, bubble: bubble, showsMenu: commentState.context?.isGuest == false, delegate: self))
+                        tag: tag, bubble: bubble, showsMenu: commentState.context?.isGuest == false,
+                        actions: .init(replyCount: comment.replyCount, likeCount: comment.likeCount,
+                                       isLiked: comment.isLiked, isLikeEnabled: commentState.context?.isGuest == false && !commentState.updatingLikeIDs.contains(id)), delegate: self))
             }
-            content = item
+            let thread = BNCommentThreadView(root: item)
+            if let comment = commentState.comments.first(where: { $0.id == id }) {
+                thread.setReplies(comment.replies.map { reply in
+                    .init(id: reply.id, nickname: reply.nickname, profileImageURL: reply.profileImage,
+                          time: CommentTimeFormatter.text(reply.createdAt), content: reply.content,
+                          tag: reply.isAuthor ? .author : nil, bubble: nil,
+                          showsMenu: commentState.context?.isGuest == false, layout: .reply, delegate: self)
+                })
+            }
+            content = thread
             insets = UIEdgeInsets(top: 20, left: 20, bottom: 20, right: 20)
             if indexPath.row + 1 < rows.count, case .comment = rows[indexPath.row + 1] {
                 let line = UIView().then {
@@ -337,11 +360,11 @@ extension FeedDetailViewController: UITableViewDataSource, UITableViewDelegate {
         case .empty:
             let empty = BNCommentEmptyView()
             let mode: BNCommentEmptyView.Mode =
-                !commentState.canView ? .locked : (commentState.context?.isClosed == true ? .closed : .empty(canWrite: commentState.canWrite))
+                !commentState.canView ? .locked : .empty(canWrite: commentState.canWrite)
             empty.setConfiguration(.init(mode: mode, delegate: self))
             content = empty
             insets =
-                commentState.canView && commentState.context?.isClosed != true
+                commentState.canView
                 ? UIEdgeInsets(top: 50, left: 20, bottom: 20, right: 20) : UIEdgeInsets(top: 40, left: 20, bottom: 40, right: 20)
         case .loading:
             let container = UIView()
@@ -397,9 +420,7 @@ extension FeedDetailViewController: BNCommentHeaderViewDelegate, BNCommentItemVi
     }
     public func commentItemView(_ view: BNCommentItemView, didTapMenuFor commentID: Int, anchor: UIView) {
         guard
-            let comment = commentState.comments.first(where: {
-                $0.id == commentID
-            })
+            let comment = commentState.comment(id: commentID)
         else { return }
         showMenu(anchor: anchor, action: .comment(commentID, isMine: comment.isMine), titles: [comment.isMine ? "삭제하기" : "신고하기"])
     }
@@ -430,5 +451,18 @@ extension FeedDetailViewController: VoteFeedViewDelegate {
             default: break
             }
         }
+    }
+}
+
+extension FeedDetailViewController {
+    public func commentItemView(_ view: BNCommentItemView, didTapReplyFor commentID: Int) {
+        guard let root = commentState.comments.first(where: { $0.id == commentID }),
+              let context = commentState.context else { return }
+        let thread = CommentRepliesViewController(reactor: reactor.comments.replyReactor(parent: root), root: root, context: context)
+        thread.onClose = { [weak self] in self?.reactor.send(.refreshAfterReplies) }
+        navigationController?.pushViewController(thread, animated: true)
+    }
+    public func commentItemView(_ view: BNCommentItemView, didTapLikeFor commentID: Int) {
+        reactor.comments.send(.toggleLike(commentID))
     }
 }

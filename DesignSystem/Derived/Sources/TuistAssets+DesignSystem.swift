@@ -51,7 +51,8 @@ public enum DesignSystemAsset: Sendable {
     public static let gray950 = DesignSystemColors(name: "gray950")
   }
   public enum Icon {
-  public static let arrowDown = DesignSystemImages(name: "arrow_down")
+  public static let aiEdit = DesignSystemImages(name: "ai_edit")
+    public static let arrowDown = DesignSystemImages(name: "arrow_down")
     public static let arrowRightArrowLeft = DesignSystemImages(name: "arrow_right_arrow_left")
     public static let arrowUp = DesignSystemImages(name: "arrow_up")
     public static let camera = DesignSystemImages(name: "camera")
@@ -73,6 +74,7 @@ public enum DesignSystemAsset: Sendable {
     public static let extend = DesignSystemImages(name: "extend")
     public static let eyeFill = DesignSystemImages(name: "eye_fill")
     public static let eyeOffFill = DesignSystemImages(name: "eye_off_fill")
+    public static let heartFill = DesignSystemImages(name: "heart_fill")
     public static let iconArrowUpFill = DesignSystemImages(name: "icon_arrow_up_fill")
     public static let `left` = DesignSystemImages(name: "left")
     public static let link = DesignSystemImages(name: "link")
@@ -87,23 +89,29 @@ public enum DesignSystemAsset: Sendable {
     public static let `right` = DesignSystemImages(name: "right")
     public static let rotateLeft = DesignSystemImages(name: "rotate_left")
     public static let share = DesignSystemImages(name: "share")
+    public static let thinkingFace = DesignSystemImages(name: "thinking_face")
+    public static let thumbs = DesignSystemImages(name: "thumbs")
     public static let vote = DesignSystemImages(name: "vote")
     public static let voteCheck = DesignSystemImages(name: "vote_check")
     public static let won = DesignSystemImages(name: "won")
   }
   public enum Image {
-  public static let appleLogo = DesignSystemImages(name: "apple_logo")
+  public static let aiWriting = DesignSystemImages(name: "ai_writing")
+    public static let appleLogo = DesignSystemImages(name: "apple_logo")
     public static let blockedEmptyImage = DesignSystemImages(name: "blocked_empty_image")
     public static let categoryEmptyImage = DesignSystemImages(name: "category_empty_image")
     public static let deleteAccount = DesignSystemImages(name: "delete_account")
     public static let emptyImage = DesignSystemImages(name: "empty_image")
     public static let errorImage = DesignSystemImages(name: "error_image")
     public static let feedBanner = DesignSystemImages(name: "feed_banner")
+    public static let feedCreateNudge = DesignSystemImages(name: "feed_create_nudge")
     public static let googleLogo = DesignSystemImages(name: "google_logo")
     public static let kakaoLogo = DesignSystemImages(name: "kakao_logo")
     public static let loginBackground = DesignSystemImages(name: "login_background")
     public static let logo = DesignSystemImages(name: "logo")
     public static let notificationEmptyImage = DesignSystemImages(name: "notification_empty_image")
+    public static let profilePlaceholder = DesignSystemImages(name: "profile_placeholder")
+    public static let tobongLoading = DesignSystemImages(name: "tobong_loading")
   }
 }
 // swiftlint:enable identifier_name line_length nesting type_body_length type_name

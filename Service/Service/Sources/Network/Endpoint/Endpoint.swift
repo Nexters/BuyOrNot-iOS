@@ -8,6 +8,7 @@
 import Foundation
 
 protocol Endpoint {
+    var timeoutInterval: TimeInterval { get }
     var baseURL: String? { get }
     var path: String { get }
     var method: HTTPMethod { get }
@@ -19,6 +20,7 @@ protocol Endpoint {
 
 // 기본값 제공
 extension Endpoint {
+    var timeoutInterval: TimeInterval { 30 }
     var baseURL: String? {
         APIConstants.baseURL
     }

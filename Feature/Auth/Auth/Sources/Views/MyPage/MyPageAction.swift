@@ -6,8 +6,12 @@
 //
 
 import Foundation
+import Domain
 
 public enum MyPageAction {
+    case didTapProfile
+    case profileUpdated(User)
+    case profileEditLoadFailed
     case didTapLeadingButton
     case viewWillAppear
     case didTapMenu(MyPageMenu)

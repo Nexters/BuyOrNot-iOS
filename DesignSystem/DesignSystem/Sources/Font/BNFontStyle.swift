@@ -56,6 +56,7 @@ public enum BNFontStyle: String, CaseIterable {
     /// Paragraph
     case p1m // Paragraph/P1_Medium
     case p2m // Paragraph/P2_Medium
+    case commentReply // 댓글 답글: 14pt Medium, 140%
     case p3m // Paragraph/P3_Medium
     case p4m // Paragraph/P4_Medium
     case p1r // Paragraph/P1_Regular
@@ -115,6 +116,7 @@ extension BNFontStyle {
             /// Paragraph
         case .p1m: (.medium, 16, 1.5)
         case .p2m: (.medium, 15, 1.5)
+        case .commentReply: (.medium, 14, 1.4)
         case .p3m: (.medium, 14, 1.5)
         case .p4m: (.medium, 13, 1.5)
         case .p1r: (.regular, 16, 1.4)

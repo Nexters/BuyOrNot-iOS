@@ -14,6 +14,8 @@ import UIKit
 
 final class VoteTestRepository: CommentRepository, FeedRepository, UserRepository, UploadsRepository, PendingVoteCreateInfoRepository, ReportFeedRepository, AnalyticsTracking, VoteNavigator {
     enum TestError: Error { case failed }
+    func updateProfile(nickname: String?, profileImage: String?) async throws -> User { throw TestError.failed }
+    func createAiDraft(s3ObjectKeys: [String]) async throws -> FeedAiDraft { throw TestError.failed }
     var votes: [Domain.Vote] = []
     var myVotes: [Domain.Vote] = []
     var shouldFail = false
@@ -59,7 +61,8 @@ final class VoteTestRepository: CommentRepository, FeedRepository, UserRepositor
     }
     func reportVoteFeed(feedId: Int) async throws { if shouldFail { throw TestError.failed }; reportedIDs.append(feedId) }
     func deleteVoteFeed(feedId: Int) async throws { if shouldFail { throw TestError.failed }; deletedIDs.append(feedId) }
-    func getFeedDetail(feedId: Int) async throws -> Domain.Vote { if shouldFail { throw TestError.failed }; return votes.first ?? Self.sampleVote(id: feedId) }
+    var detailRequests: [Int] = []
+    func getFeedDetail(feedId: Int) async throws -> Domain.Vote { detailRequests.append(feedId); if shouldFail { throw TestError.failed }; return votes.first ?? Self.sampleVote(id: feedId) }
     func cacheUser(_ user: User) {}
     func clearCachedUser() {}
     func getMe() async throws -> User { getCachedUser()! }
@@ -98,6 +101,14 @@ final class VoteTestRepository: CommentRepository, FeedRepository, UserRepositor
     var comments: [Comment] = []
     var commentFailure: CommentFailure?
     var commentRequests: [(cursor: Int?, sort: CommentSort, size: Int?)] = []
+    var likeRequests: [(id: Int, isLiked: Bool)] = []
+    var likeLoader: ((Int, Bool) async throws -> CommentLikeState)?
+    func setCommentLike(feedId: Int, commentId: Int, isLiked: Bool) async throws -> CommentLikeState {
+        likeRequests.append((commentId, isLiked))
+        if let likeLoader { return try await likeLoader(commentId, isLiked) }
+        if shouldFail { throw TestError.failed }
+        return CommentLikeState(likeCount: isLiked ? 1 : 0, isLiked: isLiked)
+    }
     var postedContents: [String] = []
     var deletedComments: [Int] = []
     var reportedComments: [Int] = []
@@ -146,4 +157,17 @@ final class VoteTestNotificationStore: NotificationStoreType {
     func remove(id: String) async {}
     func clear() async { items.send([]) }
     func update(_ notifications: [AppNotification], state: NotificationStoreState = .loaded) { phase.send(state); items.send(notifications) }
+}
+
+extension VoteTestRepository {
+    func getHotVoteFeeds(cursor: String?, size: Int, category: String?) async throws -> HotVotePage {
+        if shouldFail { throw TestError.failed }
+        return HotVotePage(votes: votes, nextCursor: nil, hasNext: false)
+    }
+    func getReplies(feedId: Int, commentId: Int, cursor: Int?, size: Int?) async throws -> CommentPage {
+        try await getComments(feedId: feedId, cursor: cursor, size: size, sort: .registered)
+    }
+    func postReply(feedId: Int, commentId: Int, content: String) async throws -> Int {
+        try await postComment(feedId: feedId, content: content)
+    }
 }

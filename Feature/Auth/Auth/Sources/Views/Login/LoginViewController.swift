@@ -26,7 +26,7 @@ public final class LoginViewController: UIViewController, ReactorView {
         return view
     }()
     
-    private let backgroundImageView = BNImageView(.login_background)
+    private let backgroundImageView = BNImageView(.loginBackground)
     private let titleLabel = {
         let view = BNText(
             "현명한 소비를 위한\n집단지성 비교 방법",
@@ -321,11 +321,11 @@ private extension LoginType {
     var uiLogo: BNImageAsset {
         switch self {
         case .google:
-            return .google_logo
+            return .googleLogo
         case .apple:
-            return .apple_logo
+            return .appleLogo
         case .kakao:
-            return .kakao_logo
+            return .kakaoLogo
         }
     }
 

@@ -7,6 +7,7 @@
 
 public enum FeedDetailAction {
     case didTapLeadingButton
+    case refreshAfterReplies
     case viewDidLoad
     case deleteFeed
     case reportFeed

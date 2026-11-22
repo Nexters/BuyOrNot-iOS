@@ -95,6 +95,17 @@ public final class CreateVoteViewController: VoteScreenViewController, ReactorVi
     private var lastPresentation: CreateVotePresentation?
     private var renderedPhotoData: [Data] = []
     private var didRenderPhotos = false
+    private lazy var albumController: VoteAlbumViewController = VoteAlbumViewController(
+        maximumCount: reactor.currentState.maximumPhotoCount,
+        onBack: { [weak self] count in self?.reactor.send(.leaveAlbum(selectedCount: count)) },
+        onConfirmStarted: { [weak self] count, useAi in self?.reactor.send(.prepareAlbum(imageCount: count, useAi: useAi)) },
+        onPreparationFailed: { [weak self] in self?.reactor.send(.albumPreparationFailed) },
+        onConfirm: { [weak self] photos, useAi in self?.reactor.send(.confirmAlbum(photos, useAi: useAi)) },
+        onCancelAi: { [weak self] in
+            self?.albumController.cancelPhotoLoading()
+            self?.reactor.send(.cancelAiWriting)
+        }
+    )
 
     // MARK: - Life Cycle
     public init(reactor: CreateVoteReactor, onBack: (() -> Void)? = nil) {
@@ -108,6 +119,10 @@ public final class CreateVoteViewController: VoteScreenViewController, ReactorVi
     public override func viewDidLoad() {
         super.viewDidLoad()
         setupUI()
+        addChild(albumController)
+        view.addSubview(albumController.view)
+        albumController.view.snp.makeConstraints { $0.edges.equalToSuperview() }
+        albumController.didMove(toParent: self)
         bind(reactor: reactor)
         reactor.send(.viewDidLoad)
         NotificationCenter.default.publisher(for: UIResponder.keyboardWillShowNotification).receive(on: DispatchQueue.main)
@@ -121,7 +136,14 @@ public final class CreateVoteViewController: VoteScreenViewController, ReactorVi
         NotificationCenter.default.publisher(for: .requestCreateVoteDismissForExternalNavigation).receive(on: DispatchQueue.main)
             .sink { [weak self] notification in
                 guard notification.userInfo != nil else { return }
-                self?.reactor.send(.externalNavigationRequested)
+                guard let self else { return }
+                if reactor.currentState.step == .album {
+                    if reactor.currentState.aiWritingPhase != nil { reactor.send(.cancelAiWriting) }
+                    albumController.cancelPhotoLoading()
+                    reactor.send(.leaveAlbum(selectedCount: albumController.selectedCount))
+                } else {
+                    reactor.send(.externalNavigationRequested)
+                }
             }.store(in: &cancellables)
     }
     public override func viewWillAppear(_ animated: Bool) {
@@ -216,6 +238,7 @@ public final class CreateVoteViewController: VoteScreenViewController, ReactorVi
         contentStack.addArrangedSubview(VoteUI.inset(contentsCountLabel, UIEdgeInsets(top: 10, left: 0, bottom: 10, right: 0)))
         photoStack.alignment = .top
         contentStack.addArrangedSubview(photoStack)
+        contentStack.setCustomSpacing(12, after: photoStack)
         contentsTextView.delegate = self
         linkField.addAction(.editingChanged) { [weak self] _ in
             guard let self else { return }
@@ -267,6 +290,8 @@ public final class CreateVoteViewController: VoteScreenViewController, ReactorVi
     }
 
     private func render(_ state: CreateVoteState) {
+        albumController.view.isHidden = state.step != .album
+        albumController.setAiWriting(phase: state.aiWritingPhase, imageCount: state.aiImageCount)
         if titleField.text != state.title {
             titleField.text = state.title
         }
@@ -307,6 +332,7 @@ public final class CreateVoteViewController: VoteScreenViewController, ReactorVi
         if lastDismissEventID != state.dismissEventID {
             lastDismissEventID = state.dismissEventID
             view.endEditing(true)
+            albumController.cancelPhotoLoading()
             close()
         }
     }

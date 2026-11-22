@@ -32,6 +32,7 @@ struct FeedsResponse: Decodable {
     public let images: [FeedImageResponse]
     public let author: UserResponse
     public let createdAt: String
+    let voteClosedAt: String?
     public let hasVoted: Bool?
     public let myVoteChoice: String?
     public let link: String?
@@ -47,4 +48,10 @@ struct CommentPreviewResponse: Decodable {
     let content: String
     let isAuthor: Bool
     let voteChoice: String?
+}
+
+struct HotFeedPageResponse: Decodable {
+    let content: [FeedsResponse]
+    let nextCursor: String?
+    let hasNext: Bool
 }

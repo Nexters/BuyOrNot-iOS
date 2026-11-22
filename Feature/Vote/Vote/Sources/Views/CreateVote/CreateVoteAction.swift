@@ -9,6 +9,13 @@ import Domain
 import Foundation
 
 public enum CreateVoteAction {
+    case prepareAlbum(imageCount: Int, useAi: Bool)
+    case albumPreparationFailed
+    case confirmAlbum([CreateVotePhoto], useAi: Bool)
+    case leaveAlbum(selectedCount: Int)
+    case cancelAiWriting
+    case aiDraftPhase(UUID)
+    case aiDraftFinished(UUID, FeedAiDraft?)
     case viewDidLoad
     case changeTitle(String)
     case changeContents(String)
