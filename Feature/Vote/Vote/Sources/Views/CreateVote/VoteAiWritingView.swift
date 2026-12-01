@@ -17,6 +17,7 @@ final class VoteAiWritingView: UIView {
         static let drafting: Float = 0.94
         static let writingLabel: Float = 0.55
         static let duration: TimeInterval = 15
+        static let updateInterval: TimeInterval = 0.05
     }
     private let label = BNText("", style: .t3b, color: ColorPalette.gray950)
     private let progress = UIProgressView(progressViewStyle: .bar)
@@ -33,7 +34,7 @@ final class VoteAiWritingView: UIView {
         let card = UIView()
         card.backgroundColor = ColorPalette.gray0
         card.layer.cornerRadius = 20
-        let image = BNImageView(.tobongLoading, contentMode: .scaleAspectFit)
+        let animation = BNLottie(asset: .splash)
         label.textAlignment = .center
         label.text = "사진 \(imageCount)장 분석중.."
         label.numberOfLines = 1
@@ -42,7 +43,7 @@ final class VoteAiWritingView: UIView {
         progress.layer.cornerRadius = 3
         progress.clipsToBounds = true
         let status = VoteUI.stack([label, progress], spacing: 16)
-        let stack = VoteUI.stack([image, status], spacing: 20)
+        let stack = VoteUI.stack([animation, status], spacing: 20)
         addSubview(card)
         card.addSubview(stack)
         card.snp.makeConstraints { $0.center.equalToSuperview(); $0.size.equalTo(256) }
@@ -60,18 +61,22 @@ final class VoteAiWritingView: UIView {
     func setPhase(_ phase: VoteAiWritingPhase) {
         guard self.phase != phase else { return }
         self.phase = phase
+        timer?.invalidate()
+        timer = nil
         if phase == .uploading {
-            progress.setProgress(Progress.uploading, animated: true)
+            progress.setProgress(Progress.uploading, animated: false)
+            label.text = "사진 \(imageCount)장 분석중.."
         } else {
             draftingStartedAt = ProcessInfo.processInfo.systemUptime
-            timer = Timer.scheduledTimer(withTimeInterval: 0.05, repeats: true) { [weak self] _ in
+            timer = Timer.scheduledTimer(withTimeInterval: Progress.updateInterval, repeats: true) { [weak self] _ in
                 guard let self else { return }
                 let fraction = min(1, (ProcessInfo.processInfo.systemUptime - draftingStartedAt) / Progress.duration)
                 // A decelerating estimate, never an assertion that the API is complete.
                 let eased = Float(1 - pow(1 - fraction, 2))
                 let value = Progress.uploading + (Progress.drafting - Progress.uploading) * eased
                 progress.setProgress(value, animated: false)
-                label.text = value < Progress.writingLabel ? "사진 \(imageCount)장 분석중.." : "투표 글 작성중.."
+                let text = value < Progress.writingLabel ? "사진 \(imageCount)장 분석중.." : "투표 글 작성중.."
+                if label.text != text { label.text = text }
                 if fraction == 1 { timer?.invalidate(); timer = nil }
             }
         }

@@ -22,6 +22,7 @@ final class VoteTestRepository: CommentRepository, FeedRepository, UserRepositor
     var nextCursor: Int?
     var hasNext = false
     var requests: [(mine: Bool, cursor: Int?, status: String?, category: String?)] = []
+    var hotRequests: [(cursor: String?, category: String?)] = []
     var feedLoader: ((Bool, Int?, String?, String?) async throws -> VotePage)?
     var deletedIDs: [Int] = []
     var reportedIDs: [Int] = []
@@ -161,6 +162,7 @@ final class VoteTestNotificationStore: NotificationStoreType {
 
 extension VoteTestRepository {
     func getHotVoteFeeds(cursor: String?, size: Int, category: String?) async throws -> HotVotePage {
+        hotRequests.append((cursor, category))
         if shouldFail { throw TestError.failed }
         return HotVotePage(votes: votes, nextCursor: nil, hasNext: false)
     }

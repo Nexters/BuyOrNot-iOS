@@ -11,25 +11,39 @@ import UIKit
 
 public final class BNLottie: UIView {
     private let animationView: LottieAnimationView
+    private let animationCompletionHandler: ((Bool) -> Void)?
 
+    /// Omit size when the parent layout determines the animation's bounds.
     public init(
         asset: BNLottieAsset,
-        size: CGSize,
+        size: CGSize? = nil,
         animationCompletionHandler: ((Bool) -> Void)? = nil
     ) {
         let animation = LottieAnimation.named(asset.rawValue, bundle: .designSystem)
         self.animationView = LottieAnimationView(animation: animation)
+        self.animationCompletionHandler = animationCompletionHandler
         super.init(frame: .zero)
         animationView.contentMode = .scaleAspectFit
         animationView.loopMode = .loop
+        animationView.backgroundBehavior = .pauseAndRestore
         addSubview(animationView)
-        snp.makeConstraints {
-            $0.size.equalTo(size)
+        if let size {
+            snp.makeConstraints {
+                $0.size.equalTo(size)
+            }
         }
         animationView.snp.makeConstraints {
             $0.edges.equalToSuperview()
         }
-        animationView.play(completion: animationCompletionHandler)
+    }
+
+    public override func didMoveToWindow() {
+        super.didMoveToWindow()
+        if window == nil {
+            animationView.pause()
+        } else {
+            animationView.play(completion: animationCompletionHandler)
+        }
     }
 
     @available(*, unavailable)

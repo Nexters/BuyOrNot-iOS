@@ -14,6 +14,10 @@ import SnapKit
 import UIKit
 
 public final class HomeViewController: UIViewController, ReactorView, VoteFeedPresenting {
+    private enum Layout {
+        static let statusFilterInset: CGFloat = 56
+    }
+
     public let reactor: HomeReactor
     public var cancellables = Set<AnyCancellable>()
 
@@ -21,10 +25,14 @@ public final class HomeViewController: UIViewController, ReactorView, VoteFeedPr
     private let rootStack = VoteUI.stack()
     private let navigationBar = UIView()
     private let bannerView = HomeBannerView()
+    private let tabsScrollView = UIScrollView()
     private let tabs = VoteUI.stack(axis: .horizontal, spacing: 18)
     private let categoryContainer = UIView()
     private let categoryScrollView = UIScrollView()
     private let categoryStack = VoteUI.stack(axis: .horizontal, spacing: 6)
+    private let categoryFadeView = HomeCategoryFadeView()
+    private lazy var statusFilterButton = VoteUI.iconButton(.list, color: ColorPalette.gray950) { [weak self] in self?.presentFilter() }
+    private var categoryLeadingConstraint: Constraint?
     private let tableView = {
         let view = UITableView(frame: .zero, style: .plain)
         view.separatorStyle = .none
@@ -116,6 +124,7 @@ public final class HomeViewController: UIViewController, ReactorView, VoteFeedPr
         navigationBar.snp.makeConstraints { $0.height.equalTo(60).priority(999) }
         for tab in HomeTab.allCases {
             let label = BNText(tab.rawValue, style: .b4m, color: ColorPalette.gray1000)
+            label.setContentCompressionResistancePriority(.required, for: .horizontal)
             let indicator = UIView()
             indicator.snp.makeConstraints { $0.height.equalTo(3) }
             let button = UIControl()
@@ -129,8 +138,15 @@ public final class HomeViewController: UIViewController, ReactorView, VoteFeedPr
             tabIndicators[tab] = indicator
         }
         tabs.addArrangedSubview(UIView())
+        tabsScrollView.showsHorizontalScrollIndicator = false
+        tabsScrollView.addSubview(tabs)
+        tabs.snp.makeConstraints {
+            $0.edges.equalTo(tabsScrollView.contentLayoutGuide).inset(UIEdgeInsets(top: 12, left: 20, bottom: 0, right: 20))
+            $0.width.greaterThanOrEqualTo(tabsScrollView.frameLayoutGuide).offset(-40)
+        }
+        tabsScrollView.snp.makeConstraints { $0.height.equalTo(tabs.snp.height).offset(12) }
         let tabContainer = VoteUI.stack([
-            VoteUI.inset(tabs, UIEdgeInsets(top: 12, left: 20, bottom: 0, right: 20)), BNDivider(size: .s)
+            tabsScrollView, BNDivider(size: .s)
         ])
         setupCategories()
         [navigationBar, tabContainer, categoryContainer, tableView].forEach(rootStack.addArrangedSubview)
@@ -161,7 +177,12 @@ public final class HomeViewController: UIViewController, ReactorView, VoteFeedPr
             $0.trailing.equalToSuperview()
             $0.top.bottom.equalToSuperview().inset(10)
         }
-        categoryStack.snp.makeConstraints { $0.edges.equalTo(categoryScrollView.contentLayoutGuide).inset(UIEdgeInsets(top: 0, left: 56, bottom: 0, right: 20)); $0.height.equalTo(categoryScrollView.frameLayoutGuide) }
+        categoryStack.snp.makeConstraints {
+            categoryLeadingConstraint = $0.leading.equalTo(categoryScrollView.contentLayoutGuide).offset(Layout.statusFilterInset).constraint
+            $0.trailing.equalTo(categoryScrollView.contentLayoutGuide).inset(20)
+            $0.top.bottom.equalTo(categoryScrollView.contentLayoutGuide)
+            $0.height.equalTo(categoryScrollView.frameLayoutGuide)
+        }
         let all = BNChip(title: "전체", state: .selected) { [weak self] in self?.reactor.send(.selectCategories([])); self?.centerCategory(nil) }
         allChip = all
         categoryStack.addArrangedSubview(all)
@@ -178,14 +199,14 @@ public final class HomeViewController: UIViewController, ReactorView, VoteFeedPr
             categoryChips[category] = chip
             categoryStack.addArrangedSubview(chip)
         }
-        let fadeView = HomeCategoryFadeView()
-        categoryContainer.addSubview(fadeView)
-        fadeView.snp.makeConstraints {
+        categoryContainer.addSubview(categoryFadeView)
+        categoryFadeView.snp.makeConstraints {
             $0.leading.equalToSuperview().offset(20)
             $0.top.bottom.equalTo(categoryScrollView)
             $0.width.equalTo(64)
         }
-        let filter = VoteUI.iconButton(.list, color: ColorPalette.gray950) { [weak self] in self?.presentFilter() }
+        let filter = statusFilterButton
+        filter.accessibilityLabel = "투표 상태 필터"
         filter.backgroundColor = ColorPalette.gray0
         filter.layer.cornerRadius = 18
         filter.layer.borderWidth = 1
@@ -202,7 +223,7 @@ public final class HomeViewController: UIViewController, ReactorView, VoteFeedPr
     }
 
     private func presentFilter() {
-        guard renderedState.selectedTab != .hot else { return }
+        guard renderedState.selectedTab.showsStatusFilter else { return }
         VoteOptionSheet.present(on: self, title: "피드 정렬", options: HomeFilter.allCases.map { filter in
             .init(title: filter.rawValue, selected: filter == reactor.currentState.selectedFilter) { [weak self] in self?.reactor.send(.selectFilter(filter)) }
         })
@@ -229,7 +250,16 @@ public final class HomeViewController: UIViewController, ReactorView, VoteFeedPr
         tabIndicators.forEach { tab, indicator in indicator.backgroundColor = tab == state.selectedTab ? ColorPalette.gray1000 : .clear }
         allChip?.update(state: state.selectedCategories.isEmpty ? .selected : .unselected)
         categoryChips.forEach { category, chip in chip.update(state: state.selectedCategories.contains(category) ? .selected : .unselected) }
-        categoryContainer.isHidden = !state.showsChrome || phase == .error
+        categoryContainer.isHidden = !state.showsChrome || phase == .error || !state.selectedTab.showsCategoryFilters
+        statusFilterButton.isHidden = !state.selectedTab.showsStatusFilter
+        categoryFadeView.isHidden = !state.selectedTab.showsStatusFilter
+        categoryLeadingConstraint?.update(offset: state.selectedTab.showsStatusFilter ? Layout.statusFilterInset : 0)
+        if previousState.selectedTab != state.selectedTab {
+            view.layoutIfNeeded()
+            if let button = tabLabels[state.selectedTab]?.superview {
+                tabsScrollView.scrollRectToVisible(button.convert(button.bounds, to: tabsScrollView), animated: true)
+            }
+        }
         createButton.isHidden = (phase == .success && feeds.isEmpty) || phase == .empty
         updateHeader()
         let canAppendRows = previousState.selectedTab == state.selectedTab &&
@@ -325,7 +355,7 @@ public final class HomeViewController: UIViewController, ReactorView, VoteFeedPr
     private func setChromeVisible(_ visible: Bool, duration: Double) {
         UIView.animate(withDuration: duration, delay: 0, options: .curveEaseInOut) {
             self.navigationBar.isHidden = !visible
-            self.categoryContainer.isHidden = !visible || self.phase == .error
+            self.categoryContainer.isHidden = !visible || self.phase == .error || !self.renderedState.selectedTab.showsCategoryFilters
             self.view.layoutIfNeeded()
         }
     }

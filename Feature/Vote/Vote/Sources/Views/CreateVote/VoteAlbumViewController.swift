@@ -15,6 +15,11 @@ import UIKit
 
 /// 최초 등록용 커스텀 앨범. 추가 사진과 재편집은 기존 편집 흐름을 사용합니다.
 final class VoteAlbumViewController: UIViewController {
+    private enum Layout {
+        static let albumIconSize: CGFloat = 14
+        static let albumIconSpacing: CGFloat = 6
+    }
+
     private let viewModel: VoteAlbumViewModel
     private let onBack: (Int) -> Void
     private let onConfirm: ([CreateVotePhoto], Bool) -> Void
@@ -25,7 +30,6 @@ final class VoteAlbumViewController: UIViewController {
     private let albumButton = UIButton(type: .system)
     private let confirmButton = UIButton(type: .system)
     private let aiToggle = UISwitch()
-    private let permissionButton = UIButton(type: .system)
     private let messageLabel = BNText("", style: .b5m, color: ColorPalette.gray0)
     private let activity = UIActivityIndicatorView(style: .medium)
     private let collectionView: UICollectionView
@@ -95,11 +99,27 @@ final class VoteAlbumViewController: UIViewController {
             if aiPhase != nil { onCancelAi() }
             else { viewModel.cancelLoading(); onBack(viewModel.state.selectedIDs.count) }
         }
-        albumButton.titleLabel?.font = BNFont.uiFont(.t2b)
+        var albumConfiguration = UIButton.Configuration.plain()
+        albumConfiguration.contentInsets = .zero
+        albumConfiguration.baseForegroundColor = ColorPalette.gray950
+        albumConfiguration.imagePlacement = .trailing
+        albumConfiguration.imagePadding = Layout.albumIconSpacing
+        albumConfiguration.titleTextAttributesTransformer = UIConfigurationTextAttributesTransformer { attributes in
+            var attributes = attributes
+            attributes.font = BNFont.uiFont(.s2sb)
+            return attributes
+        }
+        if let image = BNImage.image(.down) {
+            let size = CGSize(width: Layout.albumIconSize, height: Layout.albumIconSize)
+            albumConfiguration.image = UIGraphicsImageRenderer(size: size).image { _ in
+                image.draw(in: CGRect(origin: .zero, size: size))
+            }.withRenderingMode(.alwaysTemplate)
+        }
+        albumButton.configuration = albumConfiguration
         albumButton.tintColor = ColorPalette.gray950
         albumButton.showsMenuAsPrimaryAction = true
         confirmButton.setTitle("확인", for: .normal)
-        confirmButton.titleLabel?.font = BNFont.uiFont(.t2b)
+        confirmButton.titleLabel?.font = BNFont.uiFont(.s2sb)
         confirmButton.setTitleColor(ColorPalette.gray950, for: .normal)
         confirmButton.setTitleColor(ColorPalette.gray600, for: .disabled)
         confirmButton.addAction { [weak self] _ in
@@ -138,18 +158,9 @@ final class VoteAlbumViewController: UIViewController {
         [labels, aiToggle].forEach(option.addSubview)
         labels.snp.makeConstraints { $0.leading.equalToSuperview().offset(20); $0.top.bottom.equalToSuperview().inset(20); $0.trailing.lessThanOrEqualTo(aiToggle.snp.leading).offset(-16) }
         aiToggle.snp.makeConstraints { $0.centerY.equalToSuperview(); $0.trailing.equalToSuperview().inset(16) }
-        permissionButton.titleLabel?.font = BNFont.uiFont(.b5m)
-        permissionButton.setTitleColor(ColorPalette.gray950, for: .normal)
-        permissionButton.backgroundColor = ColorPalette.gray100
-        permissionButton.addAction { [weak self] _ in
-            guard let self else { return }
-            if viewModel.state.access == .limited { PHPhotoLibrary.shared().presentLimitedLibraryPicker(from: self) }
-            else if let url = URL(string: UIApplication.openSettingsURLString) { UIApplication.shared.open(url) }
-        }
-        [top, permissionButton, collectionView, option, activity, messageLabel].forEach(view.addSubview)
+        [top, collectionView, option, activity, messageLabel].forEach(view.addSubview)
         top.snp.makeConstraints { $0.top.equalTo(view.safeAreaLayoutGuide); $0.leading.trailing.equalToSuperview(); $0.height.equalTo(60) }
-        permissionButton.snp.makeConstraints { $0.top.equalTo(top.snp.bottom); $0.leading.trailing.equalToSuperview(); $0.height.equalTo(0) }
-        collectionView.snp.makeConstraints { $0.top.equalTo(permissionButton.snp.bottom); $0.leading.trailing.equalToSuperview(); $0.bottom.equalTo(option.snp.top) }
+        collectionView.snp.makeConstraints { $0.top.equalTo(top.snp.bottom); $0.leading.trailing.equalToSuperview(); $0.bottom.equalTo(option.snp.top) }
         option.snp.makeConstraints { $0.leading.trailing.equalToSuperview(); $0.bottom.equalTo(view.safeAreaLayoutGuide) }
         activity.snp.makeConstraints { $0.center.equalTo(collectionView) }
         messageLabel.backgroundColor = ColorPalette.gray950
@@ -161,7 +172,8 @@ final class VoteAlbumViewController: UIViewController {
         messageLabel.snp.makeConstraints { $0.leading.trailing.equalToSuperview().inset(20); $0.bottom.equalTo(option.snp.top).offset(-12); $0.height.greaterThanOrEqualTo(44) }
     }
 
-    private func render(_ state: VoteAlbumViewModel.State) {
+    func render(_ state: VoteAlbumViewModel.State) {
+        let previousState = renderedState
         renderedState = state
         confirmButton.isEnabled = !state.selectedIDs.isEmpty && !state.isLoading
         albumButton.isEnabled = !state.isLoading
@@ -170,17 +182,38 @@ final class VoteAlbumViewController: UIViewController {
         aiToggle.isOn = state.useAi
         state.isLoading ? activity.startAnimating() : activity.stopAnimating()
         let name = state.albums.first { $0.localIdentifier == state.albumID }?.localizedTitle ?? "최근 항목"
-        albumButton.setTitle(name + " ⌄", for: .normal)
+        albumButton.setTitle(name, for: .normal)
         var actions = [UIAction(title: "최근 항목", state: state.albumID == nil ? .on : .off) { [weak self] _ in self?.viewModel.selectAlbum(nil) }]
         actions += state.albums.map { album in
             UIAction(title: album.localizedTitle ?? "앨범", state: state.albumID == album.localIdentifier ? .on : .off) { [weak self] _ in self?.viewModel.selectAlbum(album.localIdentifier) }
         }
-        albumButton.menu = UIMenu(children: actions)
-        let limited = state.access == .limited
-        let denied = state.access == .denied || state.access == .restricted
-        permissionButton.setTitle(limited ? "선택한 사진만 보여요. 사진 더 허용하기" : "사진을 선택하려면 설정에서 사진 접근을 허용해 주세요.", for: .normal)
-        permissionButton.snp.updateConstraints { $0.height.equalTo(limited || denied ? 48 : 0) }
-        collectionView.reloadData()
+        var menuItems: [UIMenuElement] = actions
+        if state.access == .limited || state.access == .denied || state.access == .restricted {
+            let title = state.access == .limited ? "사진 더 허용하기" : "사진 접근 설정"
+            let permissionAction = UIAction(title: title) { [weak self] _ in
+                self?.photoAccessSettings()
+            }
+            menuItems.append(UIMenu(options: .displayInline, children: [permissionAction]))
+        }
+        albumButton.menu = UIMenu(children: menuItems)
+        if previousState.photos != state.photos {
+            collectionView.reloadData()
+        } else if previousState.selectedIDs != state.selectedIDs {
+            for indexPath in collectionView.indexPathsForVisibleItems where indexPath.item > 0 {
+                guard state.photos.indices.contains(indexPath.item - 1),
+                      let cell = collectionView.cellForItem(at: indexPath) as? VoteAlbumCell else { continue }
+                let photo = state.photos[indexPath.item - 1]
+                cell.configureSelection(order: state.selectedIDs.firstIndex(of: photo.id).map { $0 + 1 })
+            }
+        }
+    }
+
+    private func photoAccessSettings() {
+        if viewModel.state.access == .limited {
+            PHPhotoLibrary.shared().presentLimitedLibraryPicker(from: self)
+        } else if let url = URL(string: UIApplication.openSettingsURLString) {
+            UIApplication.shared.open(url)
+        }
     }
 
     private func showMessage(_ message: String) {
@@ -296,12 +329,7 @@ private final class VoteAlbumCell: UICollectionViewCell {
         reset()
         representedID = photo.id
         camera.isHidden = true
-        badge.isHidden = false
-        badge.text = order.map(String.init)
-        badge.textColor = ColorPalette.gray0
-        badge.backgroundColor = order == nil ? ColorPalette.black.withAlphaComponent(0.25) : ColorPalette.gray950
-        accessibilityLabel = order.map { "선택한 사진 \($0)번" } ?? "사진 선택"
-        accessibilityTraits = order == nil ? .button : [.button, .selected]
+        configureSelection(order: order)
         switch photo {
         case .captured(let photo): imageView.image = UIImage(data: photo.data)
         case .asset(let asset):
@@ -311,10 +339,19 @@ private final class VoteAlbumCell: UICollectionViewCell {
             let pixels = max(bounds.width, 124) * UIScreen.main.scale
             imageRequest = PHImageManager.default().requestImage(for: asset, targetSize: CGSize(width: pixels, height: pixels), contentMode: .aspectFill, options: options) { [weak self] image, _ in
                 DispatchQueue.main.async {
-                    guard self?.representedID == id else { return }
+                    guard self?.representedID == id, let image else { return }
                     self?.imageView.image = image
                 }
             }
         }
+    }
+
+    func configureSelection(order: Int?) {
+        badge.isHidden = false
+        badge.text = order.map(String.init)
+        badge.textColor = ColorPalette.gray0
+        badge.backgroundColor = order == nil ? ColorPalette.black.withAlphaComponent(0.25) : ColorPalette.gray950
+        accessibilityLabel = order.map { "선택한 사진 \($0)번" } ?? "사진 선택"
+        accessibilityTraits = order == nil ? .button : [.button, .selected]
     }
 }

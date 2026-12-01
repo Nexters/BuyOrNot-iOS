@@ -43,6 +43,82 @@ final class VoteAnimationTests: XCTestCase {
         return fill.layer.presentation()?.bounds.width ?? fill.bounds.width
     }
 
+    private func albumFixture() throws -> (controller: VoteAlbumViewController, collection: UICollectionView, window: UIWindow, state: VoteAlbumViewModel.State) {
+        let controller = VoteAlbumViewController(
+            maximumCount: 3, onBack: { _ in }, onConfirmStarted: { _, _ in },
+            onPreparationFailed: {}, onConfirm: { _, _ in }, onCancelAi: {})
+        let window = UIWindow(frame: CGRect(x: 0, y: 0, width: 393, height: 852))
+        window.rootViewController = controller
+        window.makeKeyAndVisible()
+        let collection = try XCTUnwrap(descendants(controller.view).compactMap { $0 as? UICollectionView }.first)
+        let size = CGSize(width: 120, height: 120)
+        let data = UIGraphicsImageRenderer(size: size).pngData { context in
+            UIColor.red.setFill()
+            context.fill(CGRect(origin: .zero, size: size))
+        }
+        var state = VoteAlbumViewModel.State()
+        state.photos = (0..<3).map { _ in
+            .captured(CreateVotePhoto(data: data, sourceData: data, transform: VoteImageTransform()))
+        }
+        controller.render(state)
+        controller.view.layoutIfNeeded()
+        collection.layoutIfNeeded()
+        return (controller, collection, window, state)
+    }
+
+    func testAlbumSelectionKeepsThumbnailsAndRenumbersRemainingSelections() throws {
+        let fixture = try albumFixture()
+        defer { fixture.window.isHidden = true }
+        var state = fixture.state
+        let paths = state.photos.indices.map { IndexPath(item: $0 + 1, section: 0) }
+        let cells = try paths.map { try XCTUnwrap(fixture.collection.cellForItem(at: $0)) }
+        let images = try cells.map { cell in
+            try XCTUnwrap(descendants(cell).compactMap { ($0 as? UIImageView)?.image }.first)
+        }
+
+        for selection in [[state.photos[0].id], [state.photos[0].id, state.photos[1].id], [state.photos[1].id]] {
+            state.selectedIDs = selection
+            fixture.controller.render(state)
+            fixture.collection.layoutIfNeeded()
+            for index in paths.indices {
+                let cell = try XCTUnwrap(fixture.collection.cellForItem(at: paths[index]))
+                XCTAssertTrue(cell === cells[index])
+                XCTAssertTrue(descendants(cell).compactMap { ($0 as? UIImageView)?.image }.first === images[index])
+            }
+        }
+        XCTAssertEqual(cells[0].accessibilityLabel, "사진 선택")
+        XCTAssertEqual(cells[1].accessibilityLabel, "선택한 사진 1번")
+        XCTAssertEqual(descendants(cells[1]).compactMap { $0 as? UILabel }.last?.text, "1")
+    }
+
+    func testAlbumPreparationAndAiPhaseChangesKeepThumbnailsAndOverlay() throws {
+        let fixture = try albumFixture()
+        defer { fixture.window.isHidden = true }
+        var state = fixture.state
+        state.selectedIDs = [state.photos[0].id]
+        fixture.controller.render(state)
+        let path = IndexPath(item: 1, section: 0)
+        let cell = try XCTUnwrap(fixture.collection.cellForItem(at: path))
+        let image = try XCTUnwrap(descendants(cell).compactMap { ($0 as? UIImageView)?.image }.first)
+
+        state.isLoading = true
+        fixture.controller.render(state)
+        fixture.controller.setAiWriting(phase: .uploading, imageCount: 1)
+        let overlay = try XCTUnwrap(fixture.controller.view.subviews.compactMap { $0 as? VoteAiWritingView }.first)
+        state.isLoading = false
+        fixture.controller.render(state)
+        fixture.controller.setAiWriting(phase: .uploading, imageCount: 1)
+        fixture.controller.setAiWriting(phase: .drafting, imageCount: 1)
+        fixture.controller.view.layoutIfNeeded()
+        fixture.collection.layoutIfNeeded()
+
+        XCTAssertTrue(fixture.collection.cellForItem(at: path) === cell)
+        XCTAssertTrue(descendants(cell).compactMap { ($0 as? UIImageView)?.image }.first === image)
+        XCTAssertTrue(fixture.controller.view.subviews.compactMap { $0 as? VoteAiWritingView }.first === overlay)
+        fixture.controller.setAiWriting(phase: nil, imageCount: 1)
+        XCTAssertNil(overlay.superview)
+    }
+
     func testHomeOptimisticVoteHasOneRequestAndDoesNotDoubleCountResponse() async {
         let repository = VoteTestRepository()
         repository.votes = [VoteTestRepository.sampleVote()]

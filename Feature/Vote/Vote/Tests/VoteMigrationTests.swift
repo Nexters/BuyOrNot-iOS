@@ -121,6 +121,93 @@ final class VoteMigrationTests: XCTestCase {
         XCTAssertEqual(repository.requests.last?.category, FeedCategory.etc.rawValue)
     }
 
+    func testChiikawaUsesFixedCategoryForInitialRetryAndNextPageAndRestoresFeedFilters() async {
+        let repository = VoteTestRepository()
+        repository.feedLoader = { _, cursor, _, _ in
+            VotePage(votes: [VoteTestRepository.sampleVote(id: cursor == nil ? 42 : 43)], nextCursor: cursor == nil ? 42 : nil, hasNext: cursor == nil)
+        }
+        let reactor = home(repository)
+        reactor.send(.selectFilter(.closed)); await settle()
+        reactor.send(.selectCategories([.food])); await settle()
+        reactor.send(.selectTab(.chiikawa)); await settle()
+        XCTAssertEqual(reactor.currentState.selectedTab, .chiikawa)
+        XCTAssertEqual(repository.requests.last?.category, FeedCategory.chiikawa.rawValue)
+        XCTAssertNil(repository.requests.last?.status)
+        XCTAssertNil(repository.requests.last?.cursor)
+        XCTAssertTrue(repository.hotRequests.isEmpty)
+
+        reactor.send(.loadMore("42")); await settle()
+        XCTAssertEqual(repository.requests.last?.category, FeedCategory.chiikawa.rawValue)
+        XCTAssertNil(repository.requests.last?.status)
+        XCTAssertEqual(repository.requests.last?.cursor, 42)
+        XCTAssertEqual(reactor.currentState.feeds.map(\.id), ["42", "43"])
+
+        reactor.send(.retry); await settle()
+        XCTAssertEqual(repository.requests.last?.category, FeedCategory.chiikawa.rawValue)
+        XCTAssertNil(repository.requests.last?.status)
+        XCTAssertNil(repository.requests.last?.cursor)
+
+        reactor.send(.selectTab(.voteFeed)); await settle()
+        XCTAssertEqual(repository.requests.last?.category, FeedCategory.food.rawValue)
+        XCTAssertEqual(repository.requests.last?.status, HomeFilter.closed.status)
+    }
+
+    func testChiikawaIgnoresHiddenFilterActionsAndBackfillsWithFixedCategory() async {
+        let repository = VoteTestRepository()
+        repository.feedLoader = { _, cursor, _, _ in
+            VotePage(votes: [VoteTestRepository.sampleVote(id: cursor == nil ? 42 : 43)], nextCursor: cursor == nil ? 42 : nil, hasNext: cursor == nil)
+        }
+        let reactor = home(repository)
+        reactor.send(.selectTab(.chiikawa)); await settle()
+        let requestCount = repository.requests.count
+        reactor.send(.selectCategories([.food]))
+        reactor.send(.selectFilter(.closed)); await settle()
+        XCTAssertEqual(repository.requests.count, requestCount)
+        XCTAssertTrue(reactor.currentState.selectedCategories.isEmpty)
+        XCTAssertEqual(reactor.currentState.selectedFilter, .all)
+
+        reactor.send(.deleteFeed("42")); await settle()
+        XCTAssertEqual(repository.requests.last?.category, FeedCategory.chiikawa.rawValue)
+        XCTAssertNil(repository.requests.last?.status)
+        XCTAssertEqual(repository.requests.last?.cursor, 42)
+        XCTAssertEqual(reactor.currentState.feeds.map(\.id), ["43"])
+    }
+
+    func testHotRetainsCategoryFilteringAndIgnoresStatusFilterActions() async {
+        let repository = VoteTestRepository()
+        let reactor = home(repository)
+        reactor.send(.selectTab(.hot)); await settle()
+        reactor.send(.selectCategories([.food])); await settle()
+        XCTAssertEqual(repository.hotRequests.last?.category, FeedCategory.food.rawValue)
+        let requestCount = repository.hotRequests.count
+        reactor.send(.selectFilter(.closed)); await settle()
+        XCTAssertEqual(repository.hotRequests.count, requestCount)
+        XCTAssertEqual(reactor.currentState.selectedFilter, .all)
+        XCTAssertTrue(repository.requests.isEmpty)
+    }
+
+    func testLeavingChiikawaIgnoresItsLateResponse() async {
+        let repository = VoteTestRepository()
+        repository.votes = [VoteTestRepository.sampleVote(id: 100)]
+        let started = expectation(description: "Chiikawa request starts")
+        var pending: CheckedContinuation<VotePage, Error>?
+        repository.feedLoader = { _, _, _, _ in
+            try await withCheckedThrowingContinuation { continuation in
+                pending = continuation
+                started.fulfill()
+            }
+        }
+        let reactor = home(repository)
+        reactor.send(.selectTab(.chiikawa))
+        await fulfillment(of: [started], timeout: 2)
+        reactor.send(.selectTab(.hot)); await settle()
+        pending?.resume(returning: VotePage(votes: [VoteTestRepository.sampleVote()], nextCursor: 42, hasNext: true))
+        await settle()
+        XCTAssertEqual(reactor.currentState.selectedTab, .hot)
+        XCTAssertEqual(reactor.currentState.feeds.map(\.id), ["100"])
+        XCTAssertFalse(reactor.currentState.isLoadingMore)
+    }
+
     func testHomeCategoryChangeCancelsPreviousRequestAndIgnoresLateSuccess() async {
         await assertLatestCategoryWins(tab: .voteFeed, previousRequestFails: false)
     }

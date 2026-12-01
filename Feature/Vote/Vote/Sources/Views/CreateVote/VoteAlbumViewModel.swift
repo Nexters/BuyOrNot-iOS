@@ -12,7 +12,7 @@ import UIKit
 /// 사진 접근·앨범·선택 순서와 로딩을 소유합니다. 화면은 이 상태만 렌더링합니다.
 @MainActor
 final class VoteAlbumViewModel: NSObject, PHPhotoLibraryChangeObserver {
-    enum Photo {
+    enum Photo: Equatable {
         case asset(PHAsset)
         case captured(CreateVotePhoto)
 
@@ -20,6 +20,17 @@ final class VoteAlbumViewModel: NSObject, PHPhotoLibraryChangeObserver {
             switch self {
             case .asset(let asset): asset.localIdentifier
             case .captured(let photo): photo.id.uuidString
+            }
+        }
+
+        static func == (lhs: Photo, rhs: Photo) -> Bool {
+            switch (lhs, rhs) {
+            case let (.asset(lhs), .asset(rhs)):
+                lhs.localIdentifier == rhs.localIdentifier && lhs.modificationDate == rhs.modificationDate
+            case let (.captured(lhs), .captured(rhs)):
+                lhs.id == rhs.id
+            default:
+                false
             }
         }
     }

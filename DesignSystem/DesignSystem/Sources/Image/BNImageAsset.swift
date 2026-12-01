@@ -29,6 +29,7 @@ public enum BNImageAsset: String {
     case close = "close"
     case completed = "completed"
     case left = "left"
+    case down = "down"
     case crop = "crop"
     case cropFree = "crop_free"
     case cropSquare = "crop_square"

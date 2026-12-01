@@ -10,7 +10,12 @@ import Domain
 public enum HomeTab: String, CaseIterable {
     case voteFeed = "투표 피드"
     case hot = "핫플 투표🔥"
+    case chiikawa = "치이카와"
     case myVotes = "내 투표"
+
+    var fixedCategory: FeedCategory? { self == .chiikawa ? .chiikawa : nil }
+    var showsCategoryFilters: Bool { self != .chiikawa }
+    var showsStatusFilter: Bool { self == .voteFeed || self == .myVotes }
 }
 
 public enum HomeFilter: String, CaseIterable {

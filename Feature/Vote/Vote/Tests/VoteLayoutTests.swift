@@ -78,6 +78,61 @@ final class VoteLayoutTests: XCTestCase {
         }
     }
 
+    func testHomeTabsKeepHotCategoriesAndHideChiikawaFiltersWhenChromeReturns() async throws {
+        DesignSystem.BNFont.loadFonts()
+        for size in sizes {
+            let repository = VoteTestRepository()
+            repository.votes = [VoteTestRepository.sampleVote()]
+            let reactor = HomeReactor(
+                feedRepository: repository, notificationStore: VoteTestNotificationStore(), userRepository: repository,
+                reportFeedRepository: repository, analytics: repository, argument: .init(navigator: repository))
+            let controller = HomeViewController(reactor: reactor)
+            let window = UIWindow(frame: CGRect(origin: .zero, size: size))
+            window.rootViewController = controller
+            window.makeKeyAndVisible()
+            defer { window.isHidden = true }
+            try? await Task.sleep(for: .milliseconds(80))
+            controller.view.layoutIfNeeded()
+            let views = descendants(of: controller.view)
+            let chips = views.compactMap { $0 as? BNChip }
+            let filter = try XCTUnwrap(views.first { $0.accessibilityLabel == "투표 상태 필터" })
+            let tabTitles = views.compactMap { $0 as? UILabel }.filter {
+                $0.superview is UIControl && !($0.superview is BNChip) && HomeTab.allCases.map(\.rawValue).contains($0.text ?? "")
+            }
+            XCTAssertEqual(tabTitles.map(\.text), HomeTab.allCases.map { Optional($0.rawValue) })
+            XCTAssertFalse(chips.isEmpty)
+            XCTAssertTrue(isVisible(filter))
+
+            reactor.send(.selectTab(.hot))
+            try? await Task.sleep(for: .milliseconds(80))
+            controller.view.layoutIfNeeded()
+            XCTAssertFalse(isVisible(filter))
+            XCTAssertTrue(chips.allSatisfy(isVisible))
+            let firstChip = try XCTUnwrap(chips.first)
+            XCTAssertEqual(firstChip.convert(firstChip.bounds, to: controller.view).minX, 20, accuracy: 0.5)
+
+            reactor.send(.selectTab(.chiikawa))
+            reactor.send(.setChromeVisible(false))
+            reactor.send(.setChromeVisible(true))
+            try? await Task.sleep(for: .milliseconds(80))
+            controller.view.layoutIfNeeded()
+            XCTAssertFalse(isVisible(filter))
+            XCTAssertTrue(chips.allSatisfy { !isVisible($0) })
+            for title in tabTitles {
+                XCTAssertGreaterThanOrEqual(title.bounds.width, title.intrinsicContentSize.width - 0.5)
+            }
+
+            reactor.send(.selectTab(.myVotes))
+            try? await Task.sleep(for: .milliseconds(80))
+            XCTAssertTrue(isVisible(filter))
+            XCTAssertTrue(chips.allSatisfy(isVisible))
+        }
+    }
+
+    private func isVisible(_ view: UIView) -> Bool {
+        !sequence(first: view, next: { $0.superview }).contains { $0.isHidden }
+    }
+
     private func render(_ controller: UIViewController, size: CGSize, name: String) async {
         let window = UIWindow(frame: CGRect(origin: .zero, size: size))
         controller.additionalSafeAreaInsets = UIEdgeInsets(top: size.width == 320 ? 20 : 59, left: 0, bottom: size.width == 320 ? 0 : 34, right: 0)

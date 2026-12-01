@@ -8,8 +8,8 @@
 import ProjectDescription
 import ProjectDescriptionHelpers
 
-let version = "0.3.0"
-let build = 1
+let version = "0.3.1"
+let build = 0
 
 let project = Module.app.project(
     dependencies: [
