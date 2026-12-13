@@ -1,0 +1,12 @@
+{
+  "images" : [
+    {
+      "filename" : "eye_off_fill.svg",
+      "idiom" : "universal"
+    }
+  ],
+  "info" : {
+    "author" : "xcode",
+    "version" : 1
+  }
+}

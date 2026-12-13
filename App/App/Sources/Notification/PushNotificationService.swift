@@ -12,6 +12,7 @@ import FirebaseMessaging
 import Domain
 import Core
 
+/// 푸시 알림 권한 요청과 FCM 토큰 동기화를 담당합니다.
 final class PushNotificationService {
     static let shared = PushNotificationService()
 

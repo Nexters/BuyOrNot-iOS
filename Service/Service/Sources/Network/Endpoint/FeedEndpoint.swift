@@ -5,12 +5,15 @@
 //  Created by 문종식 on 2/14/26.
 //
 
+import Foundation
+
 enum FeedEndpoint: Endpoint {
+    case createAiDraft(FeedAiDraftRequest)
+    case getHotFeeds(cursor: String?, size: Int, category: String?)
     case getFeeds(cursor: Int?, size: Int?, feedStatus: String?, category: String?)
     case getMyFeeds(cursor: Int?, size: Int?, feedStatus: String?, category: String?)
     case postFeeds(PostFeedRequest)
     case postVote(feedId: Int, body: PostVoteRequest)
-    case postGuestVote(feedId: Int, body: PostVoteRequest)
     case postFeedsReport(Int)
     case deleteFeeds(Int)
     case getFeed(feedId: Int)
@@ -22,14 +25,14 @@ enum FeedEndpoint: Endpoint {
         default:
             let prefix = "/feeds"
             let path = switch self {
+            case .createAiDraft: "/ai-draft"
+            case .getHotFeeds: "/hot"
             case .getFeeds:
                 ""
             case .postFeeds:
                 ""
             case .postVote(let feedId, _):
                 "/\(feedId)/votes"
-            case .postGuestVote(let feedId, _):
-                "/\(feedId)/votes/guest"
             case .postFeedsReport(let feedId):
                 "/\(feedId)/report"
             case .deleteFeeds(let feedId):
@@ -45,7 +48,7 @@ enum FeedEndpoint: Endpoint {
 
     var version: APIVersion {
         switch self {
-        case .getFeeds, .getMyFeeds, .getFeed, .postFeeds:
+        case .getHotFeeds, .getFeeds, .getMyFeeds, .getFeed, .postFeeds:
             return .v2
         default:
             return .v1
@@ -54,11 +57,12 @@ enum FeedEndpoint: Endpoint {
 
     var method: HTTPMethod {
         switch self {
-        case .getFeeds, .getMyFeeds, .getFeed:
+        case .createAiDraft: .post
+        case .getHotFeeds, .getFeeds, .getMyFeeds, .getFeed:
                 .get
         case .postFeeds:
                 .post
-        case .postVote, .postGuestVote:
+        case .postVote:
                 .post
         case .postFeedsReport:
                 .post
@@ -69,6 +73,11 @@ enum FeedEndpoint: Endpoint {
 
     var queryParameters: [String: Any]? {
         switch self {
+        case .getHotFeeds(let cursor, let size, let category):
+            var params: [String: Any] = ["size": size]
+            if let category { params["category"] = category.components(separatedBy: ",") }
+            if let cursor { params["cursor"] = cursor }
+            return params
         case .getFeeds(let cursor, let size, let feedStatus, let category),
              .getMyFeeds(let cursor, let size, let feedStatus, let category):
             var params: [String: Any] = [:]
@@ -86,18 +95,22 @@ enum FeedEndpoint: Endpoint {
 
     var body: (any Encodable)? {
         switch self {
-        case .getFeeds, .getMyFeeds, .getFeed:
+        case .createAiDraft(let body): body
+        case .getHotFeeds, .getFeeds, .getMyFeeds, .getFeed:
             nil
         case .postFeeds(let postFeedRequest):
             postFeedRequest
         case .postVote(_, let body):
-            body
-        case .postGuestVote(_, let body):
             body
         case .postFeedsReport:
             nil
         case .deleteFeeds:
             nil
         }
+    }
+
+    var timeoutInterval: TimeInterval {
+        if case .createAiDraft = self { return 40 }
+        return 30
     }
 }

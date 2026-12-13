@@ -37,7 +37,14 @@ extension FeedsResponse {
                 VoteChoice(rawValue: $0)
             },
             link: self.link,
-            title: self.title
+            title: self.title,
+            commentCount: self.commentCount ?? 0,
+            latestComment: self.latestComment.map {
+                CommentPreview(authorType: $0.authorType == "GUEST" ? .guest : .member, nickname: $0.nickname,
+                               profileImage: $0.profileImage, content: $0.content, isAuthor: $0.isAuthor,
+                               voteChoice: $0.voteChoice.flatMap(VoteChoice.init(rawValue:)))
+            },
+            voteClosedAt: self.voteClosedAt.flatMap(parseISO8601Date)
         )
     }
 
@@ -58,6 +65,7 @@ extension FeedsResponse {
         }
         let formatter = DateFormatter()
         formatter.locale = Locale(identifier: "en_US_POSIX")
+        formatter.timeZone = TimeZone(identifier: "Asia/Seoul")
         formatter.dateFormat = "yyyy-MM-dd'T'HH:mm:ss.SSSSSS"
         if let date = formatter.date(from: value) {
             return date

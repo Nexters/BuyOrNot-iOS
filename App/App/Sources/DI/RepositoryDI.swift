@@ -24,6 +24,10 @@ extension DIContainer {
             UserRepositoryImpl()
         }
         
+        container.register(CommentRepository.self) { _ in
+            CommentRepositoryImpl()
+        }
+
         container.register(FeedRepository.self) { _ in
             FeedRepositoryImpl()
         }
@@ -46,6 +50,10 @@ extension DIContainer {
 
         container.register(AppUpdateRepository.self) { _ in
             AppUpdateRepositoryImpl()
+        }
+
+        container.register(HomeTabConfigRepository.self) { _ in
+            HomeTabConfigRepositoryImpl()
         }
 
         container.register(AnalyticsTracking.self) { _ in

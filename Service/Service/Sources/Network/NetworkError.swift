@@ -6,6 +6,7 @@
 //
 
 import Foundation
+import Domain
 
 public enum NetworkError: Error {
     case invalidURL
@@ -18,6 +19,7 @@ public enum NetworkError: Error {
     case notFound      // 404
     case serverError(statusCode: Int, data: Data? = nil)
     case requestFailed(Error)
+    case commentFailure(CommentFailure)
     case unknown
 
     public var message: String {
@@ -48,6 +50,8 @@ public enum NetworkError: Error {
             return message
         case .requestFailed(let error):
             return "요청 실패: \(error.localizedDescription)"
+        case .commentFailure(let failure):
+            return failure.message
         case .unknown:
             return "알 수 없는 오류가 발생했습니다."
         }

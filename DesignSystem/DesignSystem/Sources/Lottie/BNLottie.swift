@@ -2,64 +2,52 @@
 //  BNLottie.swift
 //  DesignSystem
 //
-//  Created by 문종식 on 2/16/26.
+//  Created by 문종식 on 2026/09/28.
 //
 
 import Lottie
-import SwiftUI
+import SnapKit
+import UIKit
 
-public struct BNLottie: View {
-    let asset: BNLottieAsset
-    let size: CGSize
-    let animationCompletionHandler: ((Bool) -> Void)?
-    
+public final class BNLottie: UIView {
+    private let animationView: LottieAnimationView
+    private let animationCompletionHandler: ((Bool) -> Void)?
+
+    /// Omit size when the parent layout determines the animation's bounds.
     public init(
         asset: BNLottieAsset,
-        size: CGSize,
-        animationCompletionHandler: ((Bool) -> Void)?
+        size: CGSize? = nil,
+        animationCompletionHandler: ((Bool) -> Void)? = nil
     ) {
-        self.asset = asset
-        self.size = size
+        let animation = LottieAnimation.named(asset.rawValue, bundle: .designSystem)
+        self.animationView = LottieAnimationView(animation: animation)
         self.animationCompletionHandler = animationCompletionHandler
-    }
-    
-    public var body: some View {
-        LottieView {
-            LottieAnimation.named(
-                asset.rawValue,
-                bundle: .designSystem,
-            )
-        } placeholder: {
-            LoadingIndicator()
-        }
-        .playing(loopMode: .loop)
-        .animationDidFinish{ completed in
-            if let animationCompletionHandler {
-                animationCompletionHandler(completed)
+        super.init(frame: .zero)
+        animationView.contentMode = .scaleAspectFit
+        animationView.loopMode = .loop
+        animationView.backgroundBehavior = .pauseAndRestore
+        addSubview(animationView)
+        if let size {
+            snp.makeConstraints {
+                $0.size.equalTo(size)
             }
         }
-        .frame(
-            width: size.width,
-            height: size.height
-        )
+        animationView.snp.makeConstraints {
+            $0.edges.equalToSuperview()
+        }
     }
-}
 
-struct LoadingIndicator: View {
-  var body: some View {
-    Image(systemName: "rays")
-      .rotationEffect(animating ? Angle.degrees(360) : .zero)
-      .animation(
-        Animation
-          .linear(duration: 2)
-          .repeatForever(autoreverses: false),
-        value: animating
-      )
-      .onAppear {
-        animating = true
-      }
-  }
+    public override func didMoveToWindow() {
+        super.didMoveToWindow()
+        if window == nil {
+            animationView.pause()
+        } else {
+            animationView.play(completion: animationCompletionHandler)
+        }
+    }
 
-  @State private var animating = false
-
+    @available(*, unavailable)
+    required init?(coder: NSCoder) {
+        fatalError("init(coder:) has not been implemented")
+    }
 }

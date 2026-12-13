@@ -2,31 +2,26 @@
 //  Divider.swift
 //  DesignSystem
 //
-//  Created by 문종식 on 2/2/26.
+//  Created by 문종식 on 2026/09/28.
 //
 
-import SwiftUI
+import SnapKit
+import UIKit
 
-public struct BNDivider: View {
-    let size: BNDividerSize
-    
+public final class BNDivider: UIView {
+    private let size: BNDividerSize
+
     public init(size: BNDividerSize) {
         self.size = size
-    }
-    
-    public var body: some View {
-        Rectangle()
-            .fill(ColorPalette.gray100)
-            .frame(height: size.height)
-    }
-}
-
-#Preview {
-    ZStack {
-        ColorPalette.gray700
-        VStack(spacing: 20) {
-            BNDivider(size: .l)
-            BNDivider(size: .s)
+        super.init(frame: .zero)
+        backgroundColor = ColorPalette.gray100
+        snp.makeConstraints {
+            $0.height.equalTo(size.height)
         }
+    }
+
+    @available(*, unavailable)
+    required init?(coder: NSCoder) {
+        fatalError("init(coder:) has not been implemented")
     }
 }

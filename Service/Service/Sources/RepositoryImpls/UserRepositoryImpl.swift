@@ -6,6 +6,7 @@
 //
 
 import Domain
+import Foundation
 
 public class UserRepositoryImpl: UserRepository {
     private let apiClient: NetworkClientProtocol
@@ -43,6 +44,24 @@ public class UserRepositoryImpl: UserRepository {
         userStore.getUser()
     }
 
+    public func updateProfile(nickname: String?, profileImage: String?) async throws -> User {
+        do {
+            let response: BaseResponse<UserResponse> = try await request(.updateProfile(
+                UserProfileUpdateRequest(nickname: nickname, profileImage: profileImage)
+            ))
+            let user = response.data.toDomain()
+            userStore.saveUser(user)
+            return user
+        } catch NetworkError.serverError(let statusCode, let data) {
+            if let data,
+               let response = try? JSONDecoder().decode(ProfileErrorResponse.self, from: data),
+               let code = NicknameErrorCode(rawValue: response.errorCode) {
+                throw ProfileUpdateFailure(code: code)
+            }
+            throw NetworkError.serverError(statusCode: statusCode, data: data)
+        }
+    }
+
     public func postAppOpen() async throws {
         try await request(.postAppOpen)
     }
@@ -69,4 +88,8 @@ public class UserRepositoryImpl: UserRepository {
     public func unblockUser(userId: Int) async throws {
         try await request(.unblockUser(userId))
     }
+}
+
+private struct ProfileErrorResponse: Decodable {
+    let errorCode: String
 }

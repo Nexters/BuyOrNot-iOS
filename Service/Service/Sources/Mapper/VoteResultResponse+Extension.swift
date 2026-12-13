@@ -16,7 +16,8 @@ extension VoteResultResponse {
             yesCount: self.yesCount,
             noCount: self.noCount,
             totalCount: self.totalCount,
-            myProfileImage: self.myProfileImage
+            myProfileImage: self.myProfileImage,
+            feedImageURL: self.feedImageUrl
         )
     }
 }

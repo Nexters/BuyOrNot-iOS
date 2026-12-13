@@ -5,9 +5,10 @@
 //  Created by 문종식 on 2/7/26.
 //
 
-import SwiftUI
+import Core
+import Foundation
 
-enum PolicyMenu: Hashable, CaseIterable, MenuTileItem {
+public enum PolicyMenu: Hashable, CaseIterable {
     case privacy
     case service
     
@@ -18,5 +19,13 @@ enum PolicyMenu: Hashable, CaseIterable, MenuTileItem {
         case .service:
             "서비스 약관"
         }
+    }
+
+    var url: URL? {
+        let key: Constants.ConstantsKey = switch self {
+        case .privacy: .privacyPolicyURL
+        case .service: .serviceTermsURL
+        }
+        return URL(string: Constants.getValue(with: key))
     }
 }

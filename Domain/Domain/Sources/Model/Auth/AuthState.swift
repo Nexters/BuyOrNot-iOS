@@ -7,5 +7,5 @@
 
 public enum AuthState {
     case member
-    case guest
+    case unauthenticated
 }

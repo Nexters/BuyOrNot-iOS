@@ -9,14 +9,13 @@ import Vote
 
 final class AppVoteNavigator: VoteNavigator {
     private let router: Router
-    private let onNavigateToLogin: () -> Void
 
-    init(
-        router: Router,
-        onNavigateToLogin: @escaping () -> Void
-    ) {
+    init(router: Router) {
         self.router = router
-        self.onNavigateToLogin = onNavigateToLogin
+    }
+
+    func navigateToHome() {
+        router.popToRoot()
     }
 
     func navigateToNotification() {
@@ -27,12 +26,12 @@ final class AppVoteNavigator: VoteNavigator {
         router.navigate(to: VoteDestination.myPage)
     }
 
-    func navigateToLogin() {
-        onNavigateToLogin()
-    }
-
     func presentCreateVote() {
         router.showCreateVote = true
+    }
+
+    func navigateToFeedComments(feedId: Int, focusInput: Bool) {
+        router.navigate(to: VoteDestination.feedComments(feedId: feedId, focusInput: focusInput))
     }
 
     func navigateToFeedDetail(feedId: Int) {

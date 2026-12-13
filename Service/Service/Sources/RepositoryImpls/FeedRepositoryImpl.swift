@@ -24,6 +24,11 @@ public class FeedRepositoryImpl: FeedRepository {
         try await apiClient.request(endpoint)
     }
     
+    public func getHotVoteFeeds(cursor: String?, size: Int, category: String?) async throws -> HotVotePage {
+        let response: BaseResponse<HotFeedPageResponse> = try await request(.getHotFeeds(cursor: cursor, size: size, category: category))
+        return HotVotePage(votes: response.data.content.map { $0.toDomain() }, nextCursor: response.data.nextCursor, hasNext: response.data.hasNext)
+    }
+
     public func getVoteFeeds(cursor: Int?, size: Int, feedStatus: String?, category: String?) async throws -> VotePage {
         let response: BaseResponse<FeedPageResponse> = try await request(
             .getFeeds(cursor: cursor, size: size, feedStatus: feedStatus, category: category)
@@ -67,6 +72,11 @@ public class FeedRepositoryImpl: FeedRepository {
         return response.data.feedId
     }
 
+    public func createAiDraft(s3ObjectKeys: [String]) async throws -> FeedAiDraft {
+        let response: BaseResponse<FeedAiDraftResponse> = try await request(.createAiDraft(.init(s3ObjectKeys: s3ObjectKeys)))
+        return response.data.toDomain()
+    }
+
     public func voteFeed(feedId: Int, choice: VoteChoice) async throws -> VoteResult {
         let body = PostVoteRequest(choice: choice.apiValue)
         let response: BaseResponse<VoteResultResponse> = try await request(
@@ -80,19 +90,6 @@ public class FeedRepositoryImpl: FeedRepository {
         return result
     }
 
-    public func voteGuestFeed(feedId: Int, choice: VoteChoice) async throws -> VoteResult {
-        let body = PostVoteRequest(choice: choice.apiValue)
-        let response: BaseResponse<VoteResultResponse> = try await request(
-            .postGuestVote(feedId: feedId, body: body)
-        )
-        guard let result = response.data.toDomain() else {
-            throw NetworkError.decodingFailed(
-                NSError(domain: "VoteResultResponse", code: -1)
-            )
-        }
-        return result
-    }
-    
     public func reportVoteFeed(feedId: Int) async throws {
         try await request(.postFeedsReport(feedId))
     }

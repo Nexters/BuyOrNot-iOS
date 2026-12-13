@@ -1,5 +1,5 @@
 {
-  "originHash" : "74cd7676aba0ae9dadfa95eef4415064e9f785394372eefecc5059df6e09fa8d",
+  "originHash" : "5b63da5a6d7470124b365e5007f8033192c7b2daabce8b749c3f0adc4bcffc04",
   "pins" : [
     {
       "identity" : "abseil-cpp-binary",
@@ -42,7 +42,6 @@
       "kind" : "remoteSourceControl",
       "location" : "https://github.com/firebase/firebase-ios-sdk",
       "state" : {
-        "branch" : "main",
         "revision" : "a8fbda0ea351034a581341517791927c781d8ec0"
       }
     },
@@ -132,7 +131,6 @@
       "kind" : "remoteSourceControl",
       "location" : "https://github.com/kakao/kakao-ios-sdk.git",
       "state" : {
-        "branch" : "master",
         "revision" : "5978979157a5a0521c9c56fd0156aec794caa21c"
       }
     },
@@ -188,6 +186,15 @@
       "state" : {
         "revision" : "540318ecedd63d883069ae7f1ed811a2df00b6ac",
         "version" : "2.4.0"
+      }
+    },
+    {
+      "identity" : "snapkit",
+      "kind" : "remoteSourceControl",
+      "location" : "https://github.com/SnapKit/SnapKit.git",
+      "state" : {
+        "revision" : "2842e6e84e82eb9a8dac0100ca90d9444b0307f4",
+        "version" : "5.7.1"
       }
     },
     {

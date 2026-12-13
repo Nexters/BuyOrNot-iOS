@@ -2,212 +2,207 @@
 //  BNAlert.swift
 //  DesignSystem
 //
-//  Created by 문종식 on 2/6/26.
+//  Created by 문종식 on 2026/09/29.
 //
 
-import SwiftUI
+import Core
+import SnapKit
+import UIKit
 
-public struct BNAlertModifier<AlertContent: View>: ViewModifier {
-    @Binding private var isPresented: Bool
-    @State private var isFullScreenViewVisible = false
-    private let config: BNAlertConfig
-    private let alertContent: () -> AlertContent
-    
-    private let animation: Animation = .spring(
-        response: 0.2,
-        dampingFraction: 1
-    )
-    
-    public init(
-        isPresented: Binding<Bool>,
-        config: BNAlertConfig,
-        @ViewBuilder content: @escaping () -> AlertContent
+public final class BNAlertView: UIView {
+    private let dismissHandler: VoidCallBack
+    private let dimView = UIControl()
+    private let alertView = UIStackView()
+
+    public init<Action>(
+        config: AlertConfig<Action>,
+        onAction: @escaping (Action) -> Void,
+        dismissHandler: @escaping VoidCallBack
     ) {
-        self._isPresented = isPresented
-        self.config = config
-        self.alertContent = content
+        self.dismissHandler = dismissHandler
+        super.init(frame: .zero)
+        setupUI(config: config, onAction: onAction)
     }
-    
-    public func body(content: Content) -> some View {
-        content
-            .fullScreenCover(isPresented: $isPresented) {
-                Group {
-                    ZStack {
-                        dimView
-                            .opacity(isFullScreenViewVisible ? 1 : 0)
-                        alertBody(config: dismissingConfig)
-                            .padding(.horizontal, 30)
-                            .scaleEffect(isFullScreenViewVisible ? 1 : 0.96)
-                            .opacity(isFullScreenViewVisible ? 1 : 0)
-                    }
-                    .animation(
-                        animation,
-                        value: isFullScreenViewVisible
-                    )
-                }
-                .clearBackground()
-                .onAppear {
-                    isFullScreenViewVisible = true
-                }
-            }
-            .transaction{ transaction in
-                transaction.disablesAnimations = isPresented
-            }
-            .animation(animation, value: isFullScreenViewVisible)
+
+    @available(*, unavailable)
+    required init?(coder: NSCoder) {
+        fatalError("init(coder:) has not been implemented")
     }
-    
-    private var dimView: some View {
-        ColorPalette.gray1000
-            .opacity(0.5)
-            .ignoresSafeArea()
-            .onTapGesture {
-                guard config.isEnableDismiss else { return }
-                dismiss()
-            }
-    }
-    
-    @ViewBuilder
-    private func alertBody(config: BNAlertConfig) -> some View {
-        VStack(spacing: 26) {
-            VStack(
-                alignment: .leading,
-                spacing: 10,
-            ) {
-                if let title = config.title {
-                    HStack {
-                        BNText(title)
-                            .style(
-                                style: .s1sb,
-                                color: ColorPalette.gray950
-                            )
-                        Spacer()
-                    }
-                    .padding(.horizontal, 6)
-                }
-                if let message = config.message {
-                    HStack {
-                        BNText(message)
-                            .style(
-                                style: .b4m,
-                                color: ColorPalette.gray700
-                            )
-                        Spacer()
-                    }
-                    .padding(.horizontal, 6)
-                }
-            }
-            alertContent()
-            buttonsView(config: config)
-        }
-        .padding(.top, 26)
-        .padding(.horizontal, 18)
-        .padding(.bottom, 16)
-        .background(ColorPalette.gray0)
-        .clipShape(
-            RoundedRectangle(
-                cornerRadius: 24,
-                style: .circular
-            )
-        )
-    }
-    
-    @ViewBuilder
-    private func buttonsView(config: BNAlertConfig) -> some View {
-        if config.buttons.isEmpty {
-            EmptyView()
-        } else {
-            HStack(spacing: 10) {
-                ForEach(config.buttons) { button in
-                    BNButton(
-                        text: button.text,
-                        type: button.type,
-                        state: .enabled,
-                    ) {
-                        button.action()
-                    }
-                }
-            }
+
+    func showAnimated() {
+        dimView.alpha = 0
+        alertView.alpha = 0
+        alertView.transform = CGAffineTransform(scaleX: 0.96, y: 0.96)
+
+        UIView.animate(
+            withDuration: 0.2,
+            delay: 0,
+            options: [.curveEaseOut]
+        ) {
+            self.dimView.alpha = 1
+            self.alertView.alpha = 1
+            self.alertView.transform = .identity
         }
     }
-    
-    private var dismissingConfig: BNAlertConfig {
-        BNAlertConfig(
-            title: config.title,
-            message: config.message,
-            withClose: config.withClose,
-            isEnableDismiss: config.isEnableDismiss,
-            buttons: config.buttons.map { button in
-                BNAlertButtonConfig(
-                    text: button.text,
-                    type: button.type
-                ) {
-                    if config.withClose {
-                        dismiss()
-                    }
-                    button.action()
-                }
-            }
-        )
+
+    func dismissAnimated(completion: @escaping VoidCallBack) {
+        UIView.animate(
+            withDuration: 0.18,
+            delay: 0,
+            options: [.curveEaseIn]
+        ) {
+            self.dimView.alpha = 0
+            self.alertView.alpha = 0
+            self.alertView.transform = CGAffineTransform(scaleX: 0.96, y: 0.96)
+        } completion: { _ in
+            completion()
+        }
     }
-    
-    private func dismiss() {
-        withAnimation(animation) {
-            isFullScreenViewVisible = false
-            DispatchQueue.main.asyncAfter(deadline: .now() + 0.25) {
-                isPresented = false
+
+    private func setupUI<Action>(config: AlertConfig<Action>, onAction: @escaping (Action) -> Void) {
+        backgroundColor = .clear
+
+        dimView.backgroundColor = ColorPalette.gray1000.withAlphaComponent(0.5)
+        dimView.addAction { [weak self] _ in
+            guard config.isEnableDismiss else { return }
+            self?.dismissHandler()
+        }
+
+        alertView.axis = .vertical
+        alertView.spacing = 26
+        alertView.layoutMargins = UIEdgeInsets(top: 26, left: 18, bottom: 16, right: 18)
+        alertView.isLayoutMarginsRelativeArrangement = true
+        alertView.backgroundColor = ColorPalette.gray0
+        alertView.layer.cornerRadius = 24
+        alertView.layer.masksToBounds = true
+
+        let textStack = UIStackView()
+        textStack.axis = .vertical
+        textStack.spacing = 10
+        textStack.layoutMargins = UIEdgeInsets(top: 0, left: 6, bottom: 0, right: 6)
+        textStack.isLayoutMarginsRelativeArrangement = true
+
+        if let title = config.title {
+            textStack.addArrangedSubview(BNText(title, style: .s1sb, color: ColorPalette.gray950))
+        }
+        if let message = config.message {
+            textStack.addArrangedSubview(BNText(message, style: .b4m, color: ColorPalette.gray700))
+        }
+        alertView.addArrangedSubview(textStack)
+
+        if config.buttons.isEmpty == false {
+            let buttonStack = UIStackView()
+            buttonStack.axis = .horizontal
+            buttonStack.spacing = 10
+            buttonStack.distribution = .fillEqually
+            config.buttons.forEach { button in
+                let alertButton = BNButton(text: button.text, type: button.role == .secondary ? .secondaryLarge : .primary, state: .enabled) { [weak self] in
+                    if button.dismissOnTap {
+                        self?.dismissHandler()
+                    }
+                    if let action = button.action {
+                        onAction(action)
+                    }
+                }
+                if button.role == .destructive {
+                    alertButton.backgroundColor = ColorPalette.red100
+                }
+                buttonStack.addArrangedSubview(alertButton)
             }
+            alertView.addArrangedSubview(buttonStack)
+        }
+
+        addSubview(dimView)
+        addSubview(alertView)
+        dimView.snp.makeConstraints {
+            $0.edges.equalToSuperview()
+        }
+        alertView.snp.makeConstraints {
+            $0.leading.trailing.equalToSuperview().inset(30)
+            $0.centerY.equalToSuperview()
         }
     }
 }
 
-public extension View {
-    func bnAlert<AlertContent: View>(
-        isPresented: Binding<Bool>,
-        isEnableDismiss: Bool = true,
-        config: BNAlertConfig,
-        @ViewBuilder content: @escaping () -> AlertContent
-    ) -> some View {
-        modifier(
-            BNAlertModifier(
-                isPresented: isPresented,
-                config: config.with(isEnableDismiss: isEnableDismiss),
-                content: content
+@MainActor
+final class BNAlertWindowPresenter {
+    static let shared = BNAlertWindowPresenter()
+
+    private struct WindowRecord {
+        let alertWindow: UIWindow
+        weak var previousKeyWindow: UIWindow?
+    }
+
+    private var windowRecords: [WindowRecord] = []
+
+    private init() {}
+
+    func show<Action>(
+        config: AlertConfig<Action>,
+        onAction: @escaping (Action) -> Void
+    ) {
+        guard let windowScene = activeWindowScene else {
+            return
+        }
+
+        let window = UIWindow(windowScene: windowScene)
+        let previousKeyWindow = windowScene.keyWindow
+        let rootViewController = UIViewController()
+        rootViewController.view.backgroundColor = .clear
+        window.rootViewController = rootViewController
+        window.backgroundColor = .clear
+        window.windowLevel = .alert + 1
+        window.makeKeyAndVisible()
+        windowRecords.append(
+            WindowRecord(
+                alertWindow: window,
+                previousKeyWindow: previousKeyWindow
             )
         )
-    }
-    
-    func bnAlert(
-        isPresented: Binding<Bool>,
-        isEnableDismiss: Bool = true,
-        config: BNAlertConfig
-    ) -> some View {
-        modifier(
-            BNAlertModifier(
-                isPresented: isPresented,
-                config: config.with(isEnableDismiss: isEnableDismiss)
-            ) {
-                EmptyView()
-            }
-        )
-    }
 
-    func bnAlert(config: Binding<BNAlertConfig?>) -> some View {
-        let isPresented = Binding<Bool>(
-            get: { config.wrappedValue != nil },
-            set: { isPresented in
-                if !isPresented {
-                    config.wrappedValue = nil
-                }
+        let alertView = BNAlertView(
+            config: config,
+            onAction: onAction,
+            dismissHandler: { [weak self, weak window] in
+                guard let window else { return }
+                self?.dismiss(window: window)
             }
         )
 
-        return modifier(
-            BNAlertModifier(
-                isPresented: isPresented,
-                config: config.wrappedValue ?? .empty
-            ) {
-                EmptyView()
-            }
-        )
+        rootViewController.view.addSubview(alertView)
+        alertView.snp.makeConstraints {
+            $0.edges.equalToSuperview()
+        }
+        rootViewController.view.layoutIfNeeded()
+        alertView.showAnimated()
+    }
+
+    private var activeWindowScene: UIWindowScene? {
+        UIApplication.shared.connectedScenes
+            .compactMap { $0 as? UIWindowScene }
+            .first { $0.activationState == .foregroundActive }
+    }
+
+    private func dismiss(window: UIWindow) {
+        guard let alertView = window.rootViewController?.view.subviews.compactMap({ $0 as? BNAlertView }).first else {
+            remove(window: window)
+            return
+        }
+
+        alertView.dismissAnimated { [weak self, weak window] in
+            guard let window else { return }
+            self?.remove(window: window)
+        }
+    }
+
+    private func remove(window: UIWindow) {
+        let previousKeyWindow = windowRecords.first { $0.alertWindow === window }?.previousKeyWindow
+        window.isHidden = true
+        window.rootViewController = nil
+        windowRecords.removeAll { $0.alertWindow === window }
+
+        if windowRecords.isEmpty {
+            previousKeyWindow?.makeKey()
+        }
     }
 }

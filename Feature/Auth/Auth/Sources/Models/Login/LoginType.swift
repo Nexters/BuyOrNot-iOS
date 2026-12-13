@@ -5,10 +5,7 @@
 //  Created by 문종식 on 2/11/26.
 //
 
-import SwiftUI
-import DesignSystem
-
-enum LoginType: CaseIterable, Hashable {
+public enum LoginType: CaseIterable, Hashable {
     case google
     case apple
     case kakao
@@ -26,54 +23,5 @@ extension LoginType {
             "카카오로 시작하기"
         }
     }
-    
-    /// 버튼 Background Color
-    var backgroundColor: Color {
-        switch self {
-        case .google:
-            ColorPalette.google
-        case .apple:
-            ColorPalette.apple
-        case .kakao:
-            ColorPalette.kakao
-        }
-    }
-    
-    /// 버튼 Border Color
-    var borderColor: Color {
-        switch self {
-        case .google:
-            ColorPalette.gray300
-        case .apple:
-            ColorPalette.apple
-        case .kakao:
-            ColorPalette.kakao
-        }
-    }
-    
-    /// 버튼 로고 Image
-    var logo: Image {
-        switch self {
-        case .google:
-            BNImage(.google_logo)
-        case .apple:
-            BNImage(.apple_logo)
-        case .kakao:
-            BNImage(.kakao_logo)
-        }
-    }
-    
-    /// 버튼 타이틀 Color
-    var fontColor: Color {
-        switch self {
-        case .google:
-            ColorPalette.gray1000
-        case .apple:
-            ColorPalette.gray0
-        case .kakao:
-            ColorPalette.gray1000
-        }
-    }
-    
     
 }

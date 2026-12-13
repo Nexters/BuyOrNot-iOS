@@ -8,5 +8,5 @@
 import Domain
 
 public protocol SplashDelegate {
-    func completeSplash(_ result: AuthState)
+    func didFinishSplash(_ result: AuthState)
 }

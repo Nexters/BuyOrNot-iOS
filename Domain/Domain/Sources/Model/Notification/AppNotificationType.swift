@@ -11,4 +11,7 @@ public enum AppNotificationType: String {
     case myFeedClosed = "MY_FEED_CLOSED"
     case participatedFeedClosed = "PARTICIPATED_FEED_CLOSED"
     case marketingNoVote = "MARKETING_NO_VOTE"
+    case marketingInactive3D = "MARKETING_INACTIVE_3D"
+    case marketingInactive7D = "MARKETING_INACTIVE_7D"
+    case marketingOnboardingInactive = "MARKETING_ONBOARDING_INACTIVE"
 }

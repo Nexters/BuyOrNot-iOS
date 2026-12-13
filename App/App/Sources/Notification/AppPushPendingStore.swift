@@ -7,6 +7,7 @@
 
 import Foundation
 
+/// 외부 알림 진입으로 발생한 대기 중인 앱 이동 목적지를 저장합니다.
 final class AppPushPendingStore {
     static let shared = AppPushPendingStore()
 

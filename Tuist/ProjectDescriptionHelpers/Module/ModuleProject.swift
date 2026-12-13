@@ -12,7 +12,13 @@ public protocol ModuleProject: ModuleScheme, ModuleTarget, ModuleDependency {
         dependencies: [TargetDependency],
         infoPlist: InfoPlist,
         entitlements: Entitlements?,
-        settings: Settings?
+        settings: Settings?,
+        hasTests: Bool,
+        testDependencies: [TargetDependency],
+        testInfoPlist: InfoPlist,
+        testSettings: Settings?,
+        schemes: [Scheme]?,
+        options: Project.Options
     ) -> Project
 }
 
@@ -21,22 +27,38 @@ extension ModuleProject {
         dependencies: [TargetDependency] = [],
         infoPlist: InfoPlist = .default,
         entitlements: Entitlements? = nil,
-        settings: Settings? = nil
+        settings: Settings? = nil,
+        hasTests: Bool = false,
+        testDependencies: [TargetDependency] = [],
+        testInfoPlist: InfoPlist = .default,
+        testSettings: Settings? = nil,
+        schemes: [Scheme]? = nil,
+        options: Project.Options = .options()
     ) -> Project {
-        .init(
-            name: moduleName,
-            targets: [
-                target(
-                    dependencies: dependencies,
-                    infoPlist: infoPlist,
-                    entitlements: entitlements,
-                    settings: settings
+        var targets = [
+            target(
+                dependencies: dependencies,
+                infoPlist: infoPlist,
+                entitlements: entitlements,
+                settings: settings
+            )
+        ]
+
+        if hasTests {
+            targets.append(
+                testTarget(
+                    dependencies: [.target(name: moduleName)] + testDependencies,
+                    infoPlist: testInfoPlist,
+                    settings: testSettings
                 )
-            ],
-            schemes: [
-                scheme
-            ],
+            )
+        }
+
+        return Project(
+            name: moduleName,
+            options: options,
+            targets: targets,
+            schemes: schemes ?? [scheme],
         )
     }
 }
-

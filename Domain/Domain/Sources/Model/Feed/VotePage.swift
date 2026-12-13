@@ -16,3 +16,12 @@ public struct VotePage {
         self.hasNext = hasNext
     }
 }
+
+public struct HotVotePage {
+    public let votes: [Vote]
+    public let nextCursor: String?
+    public let hasNext: Bool
+    public init(votes: [Vote], nextCursor: String?, hasNext: Bool) {
+        self.votes = votes; self.nextCursor = nextCursor; self.hasNext = hasNext
+    }
+}

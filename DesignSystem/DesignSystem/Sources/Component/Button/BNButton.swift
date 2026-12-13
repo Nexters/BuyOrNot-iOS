@@ -2,29 +2,28 @@
 //  BNButton.swift
 //  DesignSystem
 //
-//  Created by 문종식 on 2/1/26.
+//  Created by 문종식 on 2026/09/28.
 //
 
-import SwiftUI
+import Core
+import SnapKit
+import UIKit
 
-public struct BNButton: View {
+public final class BNButton: UIButton {
     private let text: String
     private let type: BNButtonType
-    private let state: BNButtonState
+    private let buttonState: BNButtonState
     private let width: CGFloat?
     private let action: () -> Void
-    
+    private var contentInsets: UIEdgeInsets = .zero
+
     private var appearance: BNButtonAppearance {
         BNButtonAppearance(
-            type: self.type,
-            state: self.state
+            type: type,
+            state: buttonState
         )
     }
-    
-    private var backgroundColor: Color {
-        appearance.backgroundColor
-    }
-    
+
     public init(
         text: String,
         type: BNButtonType,
@@ -34,87 +33,62 @@ public struct BNButton: View {
     ) {
         self.text = text
         self.type = type
-        self.state = state
+        self.buttonState = state
         self.width = width
         self.action = action
+        super.init(frame: .zero)
+        setupUI()
     }
-    
-    public var body: some View {
-        Button {
-            action()
-        } label: {
-            BNText(text)
-                .style(
-                    style: appearance.textStyle,
-                    color: appearance.textColor
-                )
-                .padding(.vertical, appearance.verticalPadding)
-                .padding(.horizontal, appearance.horizontalPadding)
-                .frame(
-                    width: width
-                )
-                .frame(
-                    maxWidth: width == nil ? .infinity : nil
-                )
-                .background {
-                    RoundedRectangle(
-                        cornerRadius: appearance.cornerRadius,
-                        style: .circular
-                    )
-                    .fill(backgroundColor)
-                    .overlay(
-                        RoundedRectangle(
-                            cornerRadius: appearance.cornerRadius,
-                            style: .circular
-                        )
-                        .stroke(
-                            appearance.borderColor,
-                            lineWidth: appearance.borderWidth
-                        )
-                    )
-                }
-        }
-        .buttonStyle(BNButtonStyle())
-        .disabled(state == .disabled)
-    }
-}
 
-private struct BNButtonStyle: ButtonStyle {
-    func makeBody(configuration: Configuration) -> some View {
-        configuration
-            .label
-            .scaleEffect(configuration.isPressed ? 0.98 : 1.0)
-            .opacity(configuration.isPressed ? 0.8 : 1.0)
-            .animation(.easeOut(duration: 0.15), value: configuration.isPressed)
+    @available(*, unavailable)
+    required init?(coder: NSCoder) {
+        fatalError("init(coder:) has not been implemented")
     }
-}
 
-#Preview {
-    let type: [BNButtonType] = [
-        .primary,
-        .secondaryLarge,
-        .secondarySmall,
-        .outline,
-        .capsule,
-    ]
-    
-    let state: [BNButtonState] = [
-        .enabled,
-        .disabled
-    ]
-    
-    VStack(spacing: 15) {
-        ForEach (0..<type.count, id: \.self) { t in
-            ForEach (0..<state.count, id: \.self) { s in
-                BNButton(
-                    text: "Button",
-                    type: type[t],
-                    state: state[s],
-                    width: type[t] == .primary ? 147 : nil,
-                ) {
-                    
-                }
+    public override var isHighlighted: Bool {
+        didSet {
+            UIView.animate(withDuration: 0.15) {
+                self.transform = self.isHighlighted ? CGAffineTransform(scaleX: 0.98, y: 0.98) : .identity
+                self.alpha = self.isHighlighted ? 0.8 : 1.0
             }
         }
+    }
+
+    private func setupUI() {
+        let appearance = appearance
+        setTitle(text, for: .normal)
+        setTitleColor(appearance.textColor, for: .normal)
+        titleLabel?.font = BNFont.uiFont(appearance.textStyle)
+        backgroundColor = appearance.backgroundColor
+        layer.cornerRadius = appearance.cornerRadius
+        layer.borderWidth = appearance.borderWidth
+        layer.borderColor = appearance.borderColor.cgColor
+        contentInsets = UIEdgeInsets(
+            top: appearance.verticalPadding,
+            left: appearance.horizontalPadding,
+            bottom: appearance.verticalPadding,
+            right: appearance.horizontalPadding
+        )
+        isEnabled = buttonState == .enabled
+        if let width {
+            snp.makeConstraints {
+                $0.width.equalTo(width)
+            }
+        }
+        addAction { [weak self] _ in
+            self?.action()
+        }
+    }
+
+    public override var intrinsicContentSize: CGSize {
+        guard let titleLabel else { return super.intrinsicContentSize }
+        let scale = max(traitCollection.displayScale, 1)
+        let targetLineHeight = appearance.textStyle.config.size * appearance.textStyle.config.lineHeightRatio
+        let roundedFontHeight = ceil(titleLabel.font.lineHeight * scale) / scale
+        let textHeight = ceil((roundedFontHeight + targetLineHeight - titleLabel.font.lineHeight) * scale) / scale
+        return CGSize(
+            width: titleLabel.intrinsicContentSize.width + contentInsets.left + contentInsets.right,
+            height: textHeight + contentInsets.top + contentInsets.bottom
+        )
     }
 }

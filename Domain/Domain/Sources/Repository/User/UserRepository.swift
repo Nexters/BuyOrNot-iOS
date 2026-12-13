@@ -9,6 +9,8 @@ public protocol UserRepository {
     func cacheUser(_ user: User)
     func clearCachedUser()
     func getMe() async throws -> User
+    /// nil인 항목은 변경하지 않습니다.
+    func updateProfile(nickname: String?, profileImage: String?) async throws -> User
     func getCachedUser() -> User?
     func postAppOpen() async throws
     func updateFCMToken(_ token: String) async throws

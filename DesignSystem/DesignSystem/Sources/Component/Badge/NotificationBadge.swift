@@ -2,50 +2,52 @@
 //  NotificationBadge.swift
 //  DesignSystem
 //
-//  Created by 문종식 on 7/21/26.
+//  Created by 문종식 on 2026/09/28.
 //
 
-import SwiftUI
+import SnapKit
+import UIKit
 
-public struct NotificationBadge: View {
+public final class NotificationBadge: UILabel {
     private let count: Int
 
     public init(count: Int) {
         self.count = count
+        super.init(frame: .zero)
+        setupUI()
     }
 
-    public var body: some View {
-        BNText(displayCount)
-            .style(style: .t7b, color: ColorPalette.gray0)
-            .lineLimit(1)
-            .padding(.horizontal, count < 10 ? 6.5 : 4)
-            .padding(.vertical, 2)
-            .background {
-                if count < 10 {
-                    Circle()
-                        .fill(ColorPalette.red100)
-                } else {
-                    Capsule()
-                        .fill(ColorPalette.red100)
-                }
-            }
-            .fixedSize(horizontal: true, vertical: true)
-            .allowsHitTesting(false)
-            .accessibilityHidden(true)
+    required init?(coder: NSCoder) {
+        fatalError("init(coder:) has not been implemented")
     }
 
     private var displayCount: String {
         count > 99 ? "99+" : "\(count)"
     }
-}
 
-#Preview {
-    let _ = BNFont.loadFonts()
-
-    HStack(spacing: 12) {
-        NotificationBadge(count: 1)
-        NotificationBadge(count: 12)
-        NotificationBadge(count: 120)
+    private func setupUI() {
+        text = displayCount
+        font = BNFont.uiFont(.t7b)
+        textColor = ColorPalette.gray0
+        textAlignment = .center
+        backgroundColor = ColorPalette.red100
+        isUserInteractionEnabled = false
+        isAccessibilityElement = false
+        let horizontalInset: CGFloat = count < 10 ? 6.5 : 4
+        layoutMargins = UIEdgeInsets(top: 2, left: horizontalInset, bottom: 2, right: horizontalInset)
+        snp.makeConstraints {
+            $0.height.greaterThanOrEqualTo(18)
+        }
     }
-    .padding()
+
+    public override var intrinsicContentSize: CGSize {
+        let size = super.intrinsicContentSize
+        return CGSize(width: size.width + layoutMargins.left + layoutMargins.right, height: size.height + 4)
+    }
+
+    public override func layoutSubviews() {
+        super.layoutSubviews()
+        layer.cornerRadius = bounds.height / 2
+        layer.masksToBounds = true
+    }
 }

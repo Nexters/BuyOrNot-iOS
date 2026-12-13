@@ -2,18 +2,19 @@
 //  BNFont.swift
 //  DesignSystem
 //
-//  Created by 문종식 on 1/21/26.
+//  Created by 문종식 on 2026/09/28.
 //
 
-import SwiftUI
+import CoreText
+import UIKit
 
 public struct BNFont {
-    private static let fontName: String = "Pretendard"
-    
-    public static func font(_ style: BNFontStyle) -> Font {
-        Font(uiFont(style))
+    public static func lineHeight(_ style: BNFontStyle) -> CGFloat {
+        style.config.size * style.config.lineHeightRatio
     }
-    
+
+    private static let fontName: String = "Pretendard"
+
     public static func uiFont(_ style: BNFontStyle) -> UIFont {
         guard let font = UIFont(name: "\(fontName)-\(style.config.weight)", size: style.config.size) else {
             return .systemFont(ofSize: style.config.size)

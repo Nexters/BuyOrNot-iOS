@@ -5,9 +5,9 @@
 //  Created by 문종식 on 1/18/26.
 //
 
-import SwiftUI
+import Foundation
 
-public enum MyPageMenu: Hashable, CaseIterable, MenuTileItem {
+public enum MyPageMenu: Hashable, CaseIterable {
     case accountInfo
     case blockingAccount
     case terms

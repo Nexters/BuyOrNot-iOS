@@ -6,6 +6,7 @@
 //
 
 import Foundation
+import Domain
 import Core
 
 protocol NetworkClientProtocol {
@@ -176,7 +177,7 @@ final class NetworkClient: NetworkClientProtocol {
 
         var request = URLRequest(url: url)
         request.httpMethod = endpoint.method.rawValue
-        request.timeoutInterval = 30
+        request.timeoutInterval = endpoint.timeoutInterval
 
         APIConstants.defaultHeaders.forEach {
             request.setValue($0.value, forHTTPHeaderField: $0.key)
@@ -224,6 +225,12 @@ final class NetworkClient: NetworkClientProtocol {
             bnPrint("📦 Response:\n\(responseString)")
         }
 
+        if !(200...299).contains(httpResponse.statusCode), let data,
+           let failure = try? JSONDecoder().decode(CommentErrorResponse.self, from: data),
+           let code = failure.errorCode.flatMap(CommentErrorCode.init(rawValue:)) {
+            throw NetworkError.commentFailure(CommentFailure(code: code, message: failure.message))
+        }
+
         switch httpResponse.statusCode {
         case 200...299:
             return
@@ -247,4 +254,9 @@ final class NetworkClient: NetworkClientProtocol {
             throw NetworkError.unknown
         }
     }
+}
+
+private struct CommentErrorResponse: Decodable {
+    let errorCode: String?
+    let message: String
 }
