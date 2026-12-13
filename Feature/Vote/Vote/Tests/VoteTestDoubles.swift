@@ -12,10 +12,16 @@ import SharedStore
 import UIKit
 @testable import Vote
 
-final class VoteTestRepository: CommentRepository, FeedRepository, UserRepository, UploadsRepository, PendingVoteCreateInfoRepository, ReportFeedRepository, AnalyticsTracking, VoteNavigator {
+final class VoteTestRepository: HomeTabConfigRepository, CommentRepository, FeedRepository, UserRepository, UploadsRepository, PendingVoteCreateInfoRepository, ReportFeedRepository, AnalyticsTracking, VoteNavigator {
     enum TestError: Error { case failed }
     func updateProfile(nickname: String?, profileImage: String?) async throws -> User { throw TestError.failed }
     func createAiDraft(s3ObjectKeys: [String]) async throws -> FeedAiDraft { throw TestError.failed }
+    var extraHomeTabCategories: [FeedCategory] = [.chiikawa]
+    var homeTabConfigLoader: (() async -> [FeedCategory])?
+    func getExtraHomeTabCategories() async -> [FeedCategory] {
+        if let homeTabConfigLoader { return await homeTabConfigLoader() }
+        return extraHomeTabCategories
+    }
     var votes: [Domain.Vote] = []
     var myVotes: [Domain.Vote] = []
     var shouldFail = false

@@ -98,6 +98,7 @@ extension DIContainer {
         }
 
         container.register(HomeReactor.self) { (resolver: Resolver, argument: HomeReactor.Argument) in
+            let homeTabConfigRepository: HomeTabConfigRepository = resolver.resolve()
             let feedRepository: FeedRepository = resolver.resolve()
             let notificationStore: NotificationStoreType = resolver.resolve()
             let userRepository: UserRepository = resolver.resolve()
@@ -109,6 +110,7 @@ extension DIContainer {
                 userRepository: userRepository,
                 reportFeedRepository: reportFeedRepository,
                 analytics: analytics,
+                homeTabConfigRepository: homeTabConfigRepository,
                 argument: argument
             )
         }

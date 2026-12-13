@@ -85,7 +85,7 @@ final class VoteLayoutTests: XCTestCase {
             repository.votes = [VoteTestRepository.sampleVote()]
             let reactor = HomeReactor(
                 feedRepository: repository, notificationStore: VoteTestNotificationStore(), userRepository: repository,
-                reportFeedRepository: repository, analytics: repository, argument: .init(navigator: repository))
+                reportFeedRepository: repository, analytics: repository, homeTabConfigRepository: repository, argument: .init(navigator: repository))
             let controller = HomeViewController(reactor: reactor)
             let window = UIWindow(frame: CGRect(origin: .zero, size: size))
             window.rootViewController = controller
@@ -96,10 +96,12 @@ final class VoteLayoutTests: XCTestCase {
             let views = descendants(of: controller.view)
             let chips = views.compactMap { $0 as? BNChip }
             let filter = try XCTUnwrap(views.first { $0.accessibilityLabel == "투표 상태 필터" })
+            let expectedTabs: [HomeTab] = [.voteFeed, .hot, .category(.chiikawa), .myVotes]
+            XCTAssertEqual(reactor.currentState.visibleTabs, expectedTabs)
             let tabTitles = views.compactMap { $0 as? UILabel }.filter {
-                $0.superview is UIControl && !($0.superview is BNChip) && HomeTab.allCases.map(\.rawValue).contains($0.text ?? "")
+                $0.superview is UIControl && !($0.superview is BNChip) && expectedTabs.map(\.title).contains($0.text ?? "")
             }
-            XCTAssertEqual(tabTitles.map(\.text), HomeTab.allCases.map { Optional($0.rawValue) })
+            XCTAssertEqual(tabTitles.map(\.text), expectedTabs.map { Optional($0.title) })
             XCTAssertFalse(chips.isEmpty)
             XCTAssertTrue(isVisible(filter))
 
@@ -111,7 +113,7 @@ final class VoteLayoutTests: XCTestCase {
             let firstChip = try XCTUnwrap(chips.first)
             XCTAssertEqual(firstChip.convert(firstChip.bounds, to: controller.view).minX, 20, accuracy: 0.5)
 
-            reactor.send(.selectTab(.chiikawa))
+            reactor.send(.selectTab(.category(.chiikawa)))
             reactor.send(.setChromeVisible(false))
             reactor.send(.setChromeVisible(true))
             try? await Task.sleep(for: .milliseconds(80))
@@ -221,7 +223,7 @@ final class VoteLayoutTests: XCTestCase {
             let repository = VoteTestRepository()
             repository.votes = [VoteTestRepository.sampleVote()]
             let store = VoteTestNotificationStore()
-            let reactor = HomeReactor(feedRepository: repository, notificationStore: store, userRepository: repository, reportFeedRepository: repository, analytics: repository, argument: .init(navigator: repository))
+            let reactor = HomeReactor(feedRepository: repository, notificationStore: store, userRepository: repository, reportFeedRepository: repository, analytics: repository, homeTabConfigRepository: repository, argument: .init(navigator: repository))
             await render(HomeViewController(reactor: reactor), size: size, name: "home-native")
         }
     }
@@ -243,7 +245,7 @@ final class VoteLayoutTests: XCTestCase {
                 let repository = VoteTestRepository()
                 repository.shouldFail = shouldFail
                 let store = VoteTestNotificationStore()
-                let reactor = HomeReactor(feedRepository: repository, notificationStore: store, userRepository: repository, reportFeedRepository: repository, analytics: repository, argument: .init(navigator: repository))
+                let reactor = HomeReactor(feedRepository: repository, notificationStore: store, userRepository: repository, reportFeedRepository: repository, analytics: repository, homeTabConfigRepository: repository, argument: .init(navigator: repository))
                 let state = shouldFail ? "error" : "empty"
                 await render(HomeViewController(reactor: reactor), size: size, name: "home-\(state)-native")
             }

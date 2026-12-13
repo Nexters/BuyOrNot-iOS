@@ -122,22 +122,7 @@ public final class HomeViewController: UIViewController, ReactorView, VoteFeedPr
         profile.snp.makeConstraints { $0.trailing.equalToSuperview().inset(10); $0.centerY.equalToSuperview() }
         notification.snp.makeConstraints { $0.trailing.equalTo(profile.snp.leading); $0.centerY.equalToSuperview() }
         navigationBar.snp.makeConstraints { $0.height.equalTo(60).priority(999) }
-        for tab in HomeTab.allCases {
-            let label = BNText(tab.rawValue, style: .b4m, color: ColorPalette.gray1000)
-            label.setContentCompressionResistancePriority(.required, for: .horizontal)
-            let indicator = UIView()
-            indicator.snp.makeConstraints { $0.height.equalTo(3) }
-            let button = UIControl()
-            button.addSubview(label)
-            button.addSubview(indicator)
-            label.snp.makeConstraints { $0.top.leading.trailing.equalToSuperview() }
-            indicator.snp.makeConstraints { $0.top.equalTo(label.snp.bottom).offset(9); $0.leading.equalToSuperview().offset(-4); $0.trailing.equalToSuperview().offset(4); $0.bottom.equalToSuperview() }
-            button.addAction { [weak self] _ in self?.reactor.send(.selectTab(tab)) }
-            tabs.addArrangedSubview(button)
-            tabLabels[tab] = label
-            tabIndicators[tab] = indicator
-        }
-        tabs.addArrangedSubview(UIView())
+        renderTabs(renderedState.visibleTabs)
         tabsScrollView.showsHorizontalScrollIndicator = false
         tabsScrollView.addSubview(tabs)
         tabs.snp.makeConstraints {
@@ -165,6 +150,31 @@ public final class HomeViewController: UIViewController, ReactorView, VoteFeedPr
         createButton.layer.shadowOffset = CGSize(width: 0, height: 6)
         createButton.snp.remakeConstraints { $0.size.equalTo(60); $0.trailing.bottom.equalTo(view.safeAreaLayoutGuide).inset(20) }
         snackBar.snp.makeConstraints { $0.centerX.equalToSuperview(); $0.bottom.equalTo(view.safeAreaLayoutGuide).inset(90) }
+    }
+
+    private func renderTabs(_ visibleTabs: [HomeTab]) {
+        tabs.arrangedSubviews.forEach { view in
+            tabs.removeArrangedSubview(view)
+            view.removeFromSuperview()
+        }
+        tabLabels.removeAll()
+        tabIndicators.removeAll()
+        for tab in visibleTabs {
+            let label = BNText(tab.title, style: .b4m, color: ColorPalette.gray1000)
+            label.setContentCompressionResistancePriority(.required, for: .horizontal)
+            let indicator = UIView()
+            indicator.snp.makeConstraints { $0.height.equalTo(3) }
+            let button = UIControl()
+            button.addSubview(label)
+            button.addSubview(indicator)
+            label.snp.makeConstraints { $0.top.leading.trailing.equalToSuperview() }
+            indicator.snp.makeConstraints { $0.top.equalTo(label.snp.bottom).offset(9); $0.leading.equalToSuperview().offset(-4); $0.trailing.equalToSuperview().offset(4); $0.bottom.equalToSuperview() }
+            button.addAction { [weak self] _ in self?.reactor.send(.selectTab(tab)) }
+            tabs.addArrangedSubview(button)
+            tabLabels[tab] = label
+            tabIndicators[tab] = indicator
+        }
+        tabs.addArrangedSubview(UIView())
     }
 
     private func setupCategories() {
@@ -244,6 +254,9 @@ public final class HomeViewController: UIViewController, ReactorView, VoteFeedPr
             setChromeVisible(state.showsChrome, duration: chromeAnimationDuration)
             chromeAnimationDuration = Self.defaultChromeAnimationDuration
         }
+        if previousState.visibleTabs != state.visibleTabs {
+            renderTabs(state.visibleTabs)
+        }
         badge.text = state.notificationCount > 99 ? "99+" : "\(state.notificationCount)"
         badge.isHidden = state.notificationCount == 0
         tabLabels.forEach { tab, label in label.apply(style: tab == state.selectedTab ? .t3b : .b4m, color: ColorPalette.gray1000) }
@@ -254,7 +267,7 @@ public final class HomeViewController: UIViewController, ReactorView, VoteFeedPr
         statusFilterButton.isHidden = !state.selectedTab.showsStatusFilter
         categoryFadeView.isHidden = !state.selectedTab.showsStatusFilter
         categoryLeadingConstraint?.update(offset: state.selectedTab.showsStatusFilter ? Layout.statusFilterInset : 0)
-        if previousState.selectedTab != state.selectedTab {
+        if previousState.selectedTab != state.selectedTab || previousState.visibleTabs != state.visibleTabs {
             view.layoutIfNeeded()
             if let button = tabLabels[state.selectedTab]?.superview {
                 tabsScrollView.scrollRectToVisible(button.convert(button.bounds, to: tabsScrollView), animated: true)
@@ -361,7 +374,7 @@ public final class HomeViewController: UIViewController, ReactorView, VoteFeedPr
     }
 
     private func presentCreateNudgeIfNeeded() {
-        guard reactor.canPresentCreateNudge, renderedState.selectedTab == .voteFeed,
+        guard reactor.canPresentCreateNudge, renderedState.selectedTab.showsCreateNudge,
               phase == .success, feeds.count > Self.nudgeAnchorRow,
               tableView.isDragging || tableView.isDecelerating,
               tableView.contentOffset.y >= tableView.rectForRow(at: IndexPath(row: Self.nudgeAnchorRow, section: 0)).maxY,

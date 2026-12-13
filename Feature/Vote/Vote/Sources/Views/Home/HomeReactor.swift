@@ -19,10 +19,12 @@ public final class HomeReactor: BaseReactor<HomeAction, HomeMutation, HomeState>
     private let userRepository: UserRepository
     private let reportFeedRepository: ReportFeedRepository
     private let analytics: AnalyticsTracking
+    private let homeTabConfigRepository: HomeTabConfigRepository
+    private var hasRequestedTabConfiguration = false
     private let navigator: VoteNavigator
     private let mapper: VoteFeedMapper
     private static var hasShownCreateNudge = false
-    var canPresentCreateNudge: Bool { !Self.hasShownCreateNudge && currentState.selectedTab == .voteFeed && currentState.feedPhase == .success }
+    var canPresentCreateNudge: Bool { !Self.hasShownCreateNudge && currentState.selectedTab.showsCreateNudge && currentState.feedPhase == .success }
     private let pageSize = 10
     private var hotCursor: String?
     private var cursor: Int?
@@ -42,6 +44,7 @@ public final class HomeReactor: BaseReactor<HomeAction, HomeMutation, HomeState>
         userRepository: UserRepository,
         reportFeedRepository: ReportFeedRepository,
         analytics: AnalyticsTracking,
+        homeTabConfigRepository: HomeTabConfigRepository,
         argument: Argument
     ) {
         self.feedRepository = feedRepository
@@ -49,6 +52,7 @@ public final class HomeReactor: BaseReactor<HomeAction, HomeMutation, HomeState>
         self.userRepository = userRepository
         self.reportFeedRepository = reportFeedRepository
         self.analytics = analytics
+        self.homeTabConfigRepository = homeTabConfigRepository
         navigator = argument.navigator
         mapper = VoteFeedMapper(currentUserId: userRepository.getCachedUser()?.id)
         reportedFeedIDs = reportFeedRepository.getReportFeed()?.ids ?? []
@@ -77,7 +81,7 @@ public final class HomeReactor: BaseReactor<HomeAction, HomeMutation, HomeState>
         case .synchronizeVote(let result, let optionID):
             return Just(.synchronizeVote(result, optionID)).eraseToAnyPublisher()
         case .viewDidLoad:
-            return fetchFeeds()
+            return fetchFeeds().merge(with: loadVisibleTabs()).eraseToAnyPublisher()
         case .retry:
             return fetchSelected()
         case .viewWillAppear:
@@ -86,7 +90,7 @@ public final class HomeReactor: BaseReactor<HomeAction, HomeMutation, HomeState>
                 return []
             }
         case .selectTab(let tab):
-            guard tab != currentState.selectedTab else { return Empty().eraseToAnyPublisher() }
+            guard currentState.visibleTabs.contains(tab), tab != currentState.selectedTab else { return Empty().eraseToAnyPublisher() }
             cancelFeedRequests()
             let effect = tab == .myVotes ? fetchMyFeeds() : fetchFeeds(tab: tab)
             return effect.prepend(.selectTab(tab)).eraseToAnyPublisher()
@@ -203,6 +207,7 @@ public final class HomeReactor: BaseReactor<HomeAction, HomeMutation, HomeState>
     public override func reduce(state: HomeState, mutation: HomeMutation) -> HomeState {
         var state = state
         switch mutation {
+        case .setVisibleTabs(let tabs): state.visibleTabs = tabs
         case .setChromeVisible(let visible): state.showsChrome = visible
         case .selectTab(let tab): state.selectedTab = tab
         case .selectFilter(let filter): state.selectedFilter = filter
@@ -253,6 +258,16 @@ public extension HomeReactor {
 }
 
 private extension HomeReactor {
+    func loadVisibleTabs() -> AnyPublisher<HomeMutation, Never> {
+        guard !hasRequestedTabConfiguration else { return Empty().eraseToAnyPublisher() }
+        hasRequestedTabConfiguration = true
+        return VoteEffect.run { [weak self] in
+            guard let self else { return [] }
+            let categories = await homeTabConfigRepository.getExtraHomeTabCategories()
+            return [.setVisibleTabs(HomeTab.visibleTabs(extraCategories: categories))]
+        }
+    }
+
     func cancelFeedRequests() {
         requestGeneration += 1
         myRequestGeneration += 1

@@ -52,6 +52,10 @@ extension DIContainer {
             AppUpdateRepositoryImpl()
         }
 
+        container.register(HomeTabConfigRepository.self) { _ in
+            HomeTabConfigRepositoryImpl()
+        }
+
         container.register(AnalyticsTracking.self) { _ in
             AnalyticsCenter.tracker
         }

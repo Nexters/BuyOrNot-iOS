@@ -445,7 +445,7 @@ final class FeedCommentTests: XCTestCase {
         repository.votes = [VoteTestRepository.sampleVote(commentCount: 120, latestComment: preview)]
         let reactor = HomeReactor(
             feedRepository: repository, notificationStore: VoteTestNotificationStore(), userRepository: repository, reportFeedRepository: repository,
-            analytics: repository, argument: .init(navigator: repository))
+            analytics: repository, homeTabConfigRepository: repository, argument: .init(navigator: repository))
         let controller = HomeViewController(reactor: reactor)
         let window = UIWindow(frame: CGRect(x: 0, y: 0, width: 393, height: 852))
         window.rootViewController = controller
@@ -492,7 +492,7 @@ final class FeedCommentTests: XCTestCase {
         repository.votes = [VoteTestRepository.sampleVote()]
         let reactor = HomeReactor(
             feedRepository: repository, notificationStore: VoteTestNotificationStore(), userRepository: repository, reportFeedRepository: repository,
-            analytics: repository, argument: .init(navigator: repository))
+            analytics: repository, homeTabConfigRepository: repository, argument: .init(navigator: repository))
         let controller = HomeViewController(reactor: reactor)
         let window = UIWindow(frame: CGRect(x: 0, y: 0, width: 393, height: 852))
         window.rootViewController = controller

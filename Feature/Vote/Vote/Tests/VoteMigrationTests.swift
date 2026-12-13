@@ -18,7 +18,7 @@ import XCTest
 @MainActor
 final class VoteMigrationTests: XCTestCase {
     private func home(_ repository: VoteTestRepository, store: VoteTestNotificationStore = VoteTestNotificationStore()) -> HomeReactor {
-        HomeReactor(feedRepository: repository, notificationStore: store, userRepository: repository, reportFeedRepository: repository, analytics: repository, argument: .init(navigator: repository))
+        HomeReactor(feedRepository: repository, notificationStore: store, userRepository: repository, reportFeedRepository: repository, analytics: repository, homeTabConfigRepository: repository, argument: .init(navigator: repository))
     }
     private func composer(_ repository: VoteTestRepository, delegate: CreateVoteDelegate? = nil) -> CreateVoteReactor {
         CreateVoteReactor(uploadsRepository: repository, feedRepository: repository, pendingVoteCreateInfoRepository: repository, userRepository: repository, analytics: repository, argument: .init(delegate: delegate))
@@ -127,10 +127,11 @@ final class VoteMigrationTests: XCTestCase {
             VotePage(votes: [VoteTestRepository.sampleVote(id: cursor == nil ? 42 : 43)], nextCursor: cursor == nil ? 42 : nil, hasNext: cursor == nil)
         }
         let reactor = home(repository)
+        reactor.send(.viewDidLoad); await settle()
         reactor.send(.selectFilter(.closed)); await settle()
         reactor.send(.selectCategories([.food])); await settle()
-        reactor.send(.selectTab(.chiikawa)); await settle()
-        XCTAssertEqual(reactor.currentState.selectedTab, .chiikawa)
+        reactor.send(.selectTab(.category(.chiikawa))); await settle()
+        XCTAssertEqual(reactor.currentState.selectedTab, .category(.chiikawa))
         XCTAssertEqual(repository.requests.last?.category, FeedCategory.chiikawa.rawValue)
         XCTAssertNil(repository.requests.last?.status)
         XCTAssertNil(repository.requests.last?.cursor)
@@ -158,7 +159,8 @@ final class VoteMigrationTests: XCTestCase {
             VotePage(votes: [VoteTestRepository.sampleVote(id: cursor == nil ? 42 : 43)], nextCursor: cursor == nil ? 42 : nil, hasNext: cursor == nil)
         }
         let reactor = home(repository)
-        reactor.send(.selectTab(.chiikawa)); await settle()
+        reactor.send(.viewDidLoad); await settle()
+        reactor.send(.selectTab(.category(.chiikawa))); await settle()
         let requestCount = repository.requests.count
         reactor.send(.selectCategories([.food]))
         reactor.send(.selectFilter(.closed)); await settle()
@@ -191,14 +193,15 @@ final class VoteMigrationTests: XCTestCase {
         repository.votes = [VoteTestRepository.sampleVote(id: 100)]
         let started = expectation(description: "Chiikawa request starts")
         var pending: CheckedContinuation<VotePage, Error>?
+        let reactor = home(repository)
+        reactor.send(.viewDidLoad); await settle()
         repository.feedLoader = { _, _, _, _ in
             try await withCheckedThrowingContinuation { continuation in
                 pending = continuation
                 started.fulfill()
             }
         }
-        let reactor = home(repository)
-        reactor.send(.selectTab(.chiikawa))
+        reactor.send(.selectTab(.category(.chiikawa)))
         await fulfillment(of: [started], timeout: 2)
         reactor.send(.selectTab(.hot)); await settle()
         pending?.resume(returning: VotePage(votes: [VoteTestRepository.sampleVote()], nextCursor: 42, hasNext: true))

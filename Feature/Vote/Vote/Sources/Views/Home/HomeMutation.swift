@@ -9,6 +9,7 @@ import DesignSystem
 import Domain
 
 public enum HomeMutation {
+    case setVisibleTabs([HomeTab])
     case setChromeVisible(Bool)
     case selectTab(HomeTab)
     case selectFilter(HomeFilter)

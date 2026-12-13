@@ -16,7 +16,7 @@ final class VoteAnimationTests: XCTestCase {
     private func home(_ repository: VoteTestRepository) -> HomeReactor {
         HomeReactor(
             feedRepository: repository, notificationStore: VoteTestNotificationStore(), userRepository: repository,
-            reportFeedRepository: repository, analytics: repository, argument: .init(navigator: repository))
+            reportFeedRepository: repository, analytics: repository, homeTabConfigRepository: repository, argument: .init(navigator: repository))
     }
     private func eventually(_ condition: () -> Bool, file: StaticString = #filePath, line: UInt = #line) async {
         for _ in 0..<200 {
